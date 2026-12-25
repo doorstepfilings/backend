@@ -5,10 +5,10 @@ import {
   fieldApplies,
   declaredBusinessProfit,
   otherSalaryExemption,
-} from './itr-domain';
-import { calculateReturn } from './itr-calculation';
-import { validateDraft } from './itr-validation';
-import { parseImport } from './itr-import';
+} from './domain/itr-domain';
+import { calculateReturn } from './domain/itr-calculation';
+import { validateDraft } from './domain/itr-validation';
+import { parseImport } from './infrastructure/imports/itr-import';
 
 describe('Expanded video field regression coverage', () => {
   it('validates only applicable new disclosure requirements and marks calculation for review', () => {

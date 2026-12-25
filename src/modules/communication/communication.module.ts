@@ -4,7 +4,7 @@ import { MailerModule } from '@nestjs-modules/mailer';
 import { HandlebarsAdapter } from '@nestjs-modules/mailer/adapters/handlebars.adapter';
 import { join } from 'path';
 import { existsSync } from 'fs';
-import { NotificationService } from './notification.service';
+import { NotificationService } from './application/notification.service';
 import { AppEnvironment } from '../../config/environment';
 
 const getTemplatesDir = () => {

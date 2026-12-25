@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaService } from '../../../shared/services/prisma.service';
+import { PrismaService } from '../../../shared/database/prisma.service';
 import { hash } from 'bcryptjs';
 import { UserServicesService } from '../../operations/application/user-services.service';
 import { REVIEW_QUEUE_APPLICATION_STATUSES } from '../../operations/application/user-service-status';
@@ -14,7 +14,7 @@ import {
   getPaidPaymentStatusValues,
   HIDDEN_USER_SERVICE_STATUSES,
   USER_SERVICE_PAYMENT_PENDING_STATUS,
-} from '../../operations/application/payment-status';
+} from '../../payments/domain/payment-status';
 import { UniqueIDGenerator } from '../../../shared/utils/unique-id.generator';
 import { NotificationService } from '../../communication/notification.service';
 import type { UpdateApplicationStatusInput } from '../../operations/application/user-services.service';

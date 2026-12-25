@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../../../shared/services/prisma.service';
+import { PrismaService } from '../../../shared/database/prisma.service';
 import { toUserServiceResource } from './operations.mapper';
 import { AddToCartDto } from '../presentation/http/dto/add-to-cart.dto';
 

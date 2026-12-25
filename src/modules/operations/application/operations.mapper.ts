@@ -30,7 +30,7 @@ export type UserServiceRecord = UserService & {
 
 import { toServiceResource } from '../../catalog/application/catalog.mapper';
 import { toUserResource } from '../../identity/application/identity.mapper';
-import { normalizePaymentStatus } from './payment-status';
+import { normalizePaymentStatus } from '../../payments/domain/payment-status';
 
 type UserServiceResourceOptions = {
   includeInternalDocuments?: boolean;

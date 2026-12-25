@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../shared/services/prisma.service';
+import { PrismaService } from '../../../shared/database/prisma.service';
 import { toEnquiryResource } from './customer.mapper';
 import { CreateEnquiryDto } from '../presentation/http/dto/create-enquiry.dto';
 

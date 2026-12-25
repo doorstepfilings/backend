@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
-import { PdfService } from './services/pdf.service';
+import { PdfService } from './pdf/pdf.service';
 import { UniqueIDGenerator } from './utils/unique-id.generator';
-import { PrismaModule } from './services/prisma.module';
+import { PrismaModule } from './database/prisma.module';
 
 @Global()
 @Module({

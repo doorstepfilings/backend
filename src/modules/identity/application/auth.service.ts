@@ -16,7 +16,7 @@ import {
 } from './registration-proof';
 import { AuthAttemptLimiter } from './auth-attempt-limiter';
 import type { AuthConfig } from '../../../config/auth.config';
-import { PrismaService } from '../../../shared/services/prisma.service';
+import { PrismaService } from '../../../shared/database/prisma.service';
 import { LoginDto } from '../presentation/http/dto/login.dto';
 import { RegisterDto } from '../presentation/http/dto/register.dto';
 import { toUserResource } from './identity.mapper';

@@ -1,15 +1,15 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
-import { PrismaService } from '../../../shared/services/prisma.service';
+import { PrismaService } from '../../../shared/database/prisma.service';
 import type { Prisma, ServiceRequestDocument } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
-import { resolveStorageFilePath } from '../../../shared/http/storage-file-resolver';
+import { resolveStorageFilePath } from '../../../shared/storage/storage-file-resolver';
 import {
   privateServiceDocumentPath,
   serviceDocumentFileName,
   validServiceDocumentContent,
   serviceDocumentPrivateRoot,
-} from '../../../shared/http/private-service-document-path';
+} from '../../../shared/storage/private-service-document-path';
 
 export type UploadedDocumentFile = {
   buffer: Buffer;

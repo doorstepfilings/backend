@@ -10,17 +10,17 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { openSync, readSync, closeSync } from 'node:fs';
-import { PrismaService } from '../../../../shared/services/prisma.service';
+import { PrismaService } from '../../../../shared/database/prisma.service';
 import { JwtAuthGuard } from '../../../identity/infrastructure/auth/jwt-auth.guard';
 import {
   privateServiceDocumentPath,
   serviceDocumentPrivateRoot,
   stripUnsafeFilenameCharacters,
-} from '../../../../shared/http/private-service-document-path';
+} from '../../../../shared/storage/private-service-document-path';
 import {
   buildStorageRoots,
   resolveStorageFilePath,
-} from '../../../../shared/http/storage-file-resolver';
+} from '../../../../shared/storage/storage-file-resolver';
 import { isClientVisibleDocument } from '../../application/operations.mapper';
 
 type Actor = { id: number; role: string };

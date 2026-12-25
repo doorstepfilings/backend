@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { MediaController } from './media.controller';
-import { MediaService } from './media.service';
+import { MediaController } from './presentation/http/media.controller';
+import { MediaService } from './application/media.service';
 
 @Module({
   controllers: [MediaController],

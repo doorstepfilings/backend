@@ -1,9 +1,34 @@
-import { emptyDraft, migrateDraft, recommendForm } from './itr-domain';
-import { calculateReturn, hraExemption } from './itr-calculation';
-import { officialSchema, validateOfficial } from './itr-schema';
-import { guidedPrefill } from './itr-prefill';
-import { csvRows, mergeImport, parseImport } from './itr-import';
-import { assertSafeJson, validateDraft } from './itr-validation';
+import {
+  emptyDraft,
+  fieldValueError,
+  migrateDraft,
+  MODULES,
+  recommendForm,
+} from './domain/itr-domain';
+import {
+  calculateReturn,
+  hraExemption,
+  capitalGainAmounts,
+  capitalLossPosition,
+} from './domain/itr-calculation';
+import {
+  guidedStateCode,
+  guidedStateName,
+  officialSchema,
+  validateCompleteOfficial,
+  validateOfficial,
+} from './infrastructure/schemas/itr-schema';
+import { SelfItrService } from './application/self-itr.service';
+import {
+  guidedPrefill,
+  generateGuidedSchedules,
+} from './application/itr-prefill';
+import {
+  csvRows,
+  mergeImport,
+  parseImport,
+} from './infrastructure/imports/itr-import';
+import { assertSafeJson, validateDraft } from './domain/itr-validation';
 import { crc32 } from 'node:zlib';
 
 function syntheticWorkbook(): Buffer {
@@ -497,5 +522,916 @@ describe('Reviewed file imports', () => {
         'interest',
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe('complete draft JSON preview', () => {
+  it('uses the selected regime when checking the simplified form income limit', () => {
+    const draft = validDraft();
+    draft.setup.regime = 'old';
+    draft.records.salary = [
+      { name: 'Example employer', tan: 'ABCD12345E', gross: '5150000' },
+    ];
+    draft.records.deductions = [{ section: '80C', amount: '150000' }];
+    expect(calculateReturn(draft, 0).form).toBe('ITR1');
+    draft.setup.regime = 'new';
+    expect(calculateReturn(draft, 0).form).toBe('ITR2');
+  });
+  it('maps imported state codes to guided choices without losing ambiguous codes', () => {
+    expect(guidedStateName('09')).toBe('Delhi');
+    expect(guidedStateCode('Delhi')).toBe('09');
+    const combined = guidedStateName('08');
+    expect(guidedStateCode(combined, '08')).toBe('08');
+    expect(guidedStateCode(combined)).toBeUndefined();
+    expect(
+      guidedPrefill({
+        PersonalInfo: { Address: { StateCode: '09', CountryCode: '91' } },
+      }).address[0],
+    ).toMatchObject({ state: 'Delhi', country: 'IN' });
+    expect(
+      guidedPrefill({
+        PersonalInfo: { Address: { StateCode: '99', CountryCode: '1' } },
+      }).address[0].country,
+    ).toBeUndefined();
+  });
+  it.each(['ITR1', 'ITR2', 'ITR3', 'ITR4'] as const)(
+    'reports missing required schedules for %s',
+    (form) => {
+      const issues = validateCompleteOfficial({}, form);
+      expect(
+        issues.some((issue) => issue.fieldPath === 'official.CreationInfo'),
+      ).toBe(true);
+      expect(issues.every((issue) => issue.severity === 'error')).toBe(true);
+    },
+  );
+
+  it('keeps guided identity conflicts visible without changing the draft', () => {
+    const draft = validDraft();
+    draft.official = { PersonalInfo: { PAN: 'ZZZZZ9999Z' } };
+    const before = structuredClone(draft);
+    const service = Object.create(SelfItrService.prototype) as SelfItrService;
+    const preview = service.previewPayload(draft);
+    expect(preview.form).toBe('ITR1');
+    expect(preview.filingReady).toBe(false);
+    expect(
+      preview.issues.some((issue) => issue.fieldPath === 'records.contact'),
+    ).toBe(true);
+    expect(preview.schemaIssues.length).toBeGreaterThan(0);
+    expect(draft).toEqual(before);
+  });
+
+  it('uses the nested personal information path for detailed forms', () => {
+    const draft = validDraft();
+    draft.records.residency = [{ status: 'nonresident' }];
+    const service = Object.create(SelfItrService.prototype) as SelfItrService;
+    const preview = service.previewPayload(draft);
+    expect(preview.form).toBe('ITR2');
+    expect(preview.payload.ITR.ITR2).toMatchObject({
+      PartA_GEN1: { PersonalInfo: { PAN: 'ABCDE1234F' } },
+    });
+  });
+
+  it('uses the calculated form when eligibility is promoted during calculation', () => {
+    const draft = validDraft();
+    draft.records.salary = [
+      { name: 'Example employer', tan: 'ABCD12345E', gross: '5200000' },
+    ];
+    const service = Object.create(SelfItrService.prototype) as SelfItrService;
+    const preview = service.previewPayload(draft);
+    expect(preview.form).toBe(calculateReturn(draft, 0).form);
+    expect(preview.form).toBe('ITR2');
+    expect(preview.payload.ITR.ITR2).toBeDefined();
+  });
+
+  it.each([
+    ['ITR1', {}],
+    [
+      'ITR2',
+      { gains: [{ classification: '111A', proceeds: '20000', cost: '10000' }] },
+    ],
+    ['ITR3', { business: [{ method: 'regular' }] }],
+    ['ITR4', { business: [{ method: '44AD' }] }],
+  ] as const)(
+    'previews the %s envelope without claiming filing readiness',
+    (form, records) => {
+      const draft = validDraft();
+      Object.assign(draft.records, records);
+      const service = Object.create(SelfItrService.prototype) as SelfItrService;
+      const preview = service.previewPayload(draft);
+      expect(preview.form).toBe(form);
+      expect(preview.payload.ITR[form]).toBeDefined();
+      expect(preview.schemaIssues.length).toBeGreaterThan(0);
+      expect(preview.filingReady).toBe(false);
+    },
+  );
+});
+
+describe('guided module field validation', () => {
+  it.each(['ITR2', 'ITR3'] as const)(
+    'generates capital BFLA/CFL balances for %s',
+    (form) => {
+      const draft = emptyDraft();
+      draft.records.gains = [{ classification: '111A', proceeds: '10000' }];
+      draft.records.losses = [
+        {
+          head: 'short-term-capital',
+          year: '2024-25',
+          amount: '15000',
+          returnDate: '2024-07-01',
+          returnDueDate: '2024-07-31',
+        },
+      ];
+      const root: Record<string, unknown> = {};
+      generateGuidedSchedules(draft, form, root);
+      expect(root.ScheduleBFLA).toMatchObject({
+        STCG20Per: {
+          IncBFLA: {
+            IncOfCurYrUndHeadFromCYLA: 10000,
+            BFlossPrevYrUndSameHeadSetoff: 10000,
+            IncOfCurYrAfterSetOffBFLosses: 0,
+          },
+        },
+      });
+      expect(root.ScheduleCFL).toMatchObject({
+        TotalLossCFSummary: { LossSummaryDetail: { TotalSTCGPTILossCF: 5000 } },
+      });
+      expect(
+        validateCompleteOfficial(root, form).filter(
+          (issue) => !issue.message.includes('required property'),
+        ),
+      ).toEqual([]);
+    },
+  );
+  it('sets off short-term capital losses across eligible gains while retaining long-term losses', () => {
+    const draft = emptyDraft();
+    draft.records.gains = [
+      { classification: '111A', proceeds: '0', cost: '10000' },
+      { classification: '112A', proceeds: '15000', cost: '0' },
+    ];
+    const result = capitalLossPosition(draft);
+    expect(result.groups.section112A.toString()).toBe('5000');
+    draft.records.gains = [
+      { classification: '111A', proceeds: '15000', cost: '0' },
+      { classification: '112A', proceeds: '0', cost: '10000' },
+    ];
+    const long = capitalLossPosition(draft);
+    expect(long.groups.section111A.toString()).toBe('15000');
+    expect(long.longLoss.toString()).toBe('10000');
+  });
+  it('uses eligible brought-forward capital losses and leaves the source entries unchanged', () => {
+    const draft = emptyDraft();
+    draft.records.gains = [
+      { classification: '111A', proceeds: '10000' },
+      { classification: '112A', proceeds: '10000' },
+    ];
+    draft.records.losses = [
+      {
+        head: 'short-term-capital',
+        year: '2024-25',
+        amount: '15000',
+        returnDate: '2024-07-01',
+        returnDueDate: '2024-07-31',
+      },
+      {
+        head: 'long-term-capital',
+        year: '2023-24',
+        amount: '10000',
+        returnDate: '2023-07-01',
+        returnDueDate: '2023-07-31',
+      },
+    ];
+    const before = structuredClone(draft);
+    const result = capitalLossPosition(draft);
+    expect(result.groups.section111A.toString()).toBe('0');
+    expect(result.groups.section112A.toString()).toBe('0');
+    expect(
+      result.broughtForward
+        .find((row) => row.head === 'short-term-capital')
+        ?.remaining.toString(),
+    ).toBe('5000');
+    expect(draft).toEqual(before);
+    draft.records.losses[0].returnDate = '2024-08-01';
+    expect(capitalLossPosition(draft).groups.section111A.toString()).toBe(
+      '10000',
+    );
+  });
+  it.each(['ITR2', 'ITR3'] as const)(
+    'generates capital gain source branches with %s schema fields',
+    (form) => {
+      const draft = emptyDraft();
+      draft.records.gains = [
+        {
+          classification: '111A',
+          asset: 'listed-equity',
+          proceeds: '20000',
+          cost: '10000',
+          expenses: '100',
+        },
+        {
+          classification: 'slab',
+          asset: 'other',
+          proceeds: '20000',
+          cost: '15000',
+        },
+        {
+          classification: '112',
+          asset: 'gold',
+          proceeds: '30000',
+          cost: '20000',
+        },
+        {
+          classification: '112',
+          asset: 'land-building',
+          purchaseDate: '2020-01-01',
+          saleDate: '2025-05-01',
+          proceeds: '100000',
+          cost: '50000',
+          stampValue: '100000',
+        },
+      ];
+      const root: Record<string, unknown> = {};
+      generateGuidedSchedules(draft, form, root);
+      expect(root.ScheduleCGFor23).toMatchObject({
+        ShortTermCapGainFor23: {
+          EquityMFonSTT: [{ EquityMFonSTTDtls: { BalanceCG: 9900 } }],
+          SaleOnOtherAssets: { BalanceCG: 5000 },
+        },
+        LongTermCapGain23: {
+          SaleofAssetNADtls: { SaleofAssetNA: { BalanceCG: 10000 } },
+        },
+      });
+      expect(
+        validateCompleteOfficial(root, form).filter(
+          (issue) => !issue.message.includes('required property'),
+        ),
+      ).toEqual([]);
+    },
+  );
+  it.each([
+    ['100', '200', '300', '200', '100'],
+    ['100', '400', '300', '300', '0'],
+    ['400', '200', '300', '400', '-100'],
+  ])(
+    'applies section 55 grandfathering for cost %s FMV %s proceeds %s',
+    (cost, historicalValue, proceeds, expectedCost, expectedGain) => {
+      const amounts = capitalGainAmounts({
+        classification: '112A',
+        purchaseDate: '2017-01-01',
+        cost,
+        historicalValue,
+        proceeds,
+      });
+      expect(amounts.cost.toString()).toBe(expectedCost);
+      expect(amounts.gain.toString()).toBe(expectedGain);
+    },
+  );
+  it.each(['ITR2', 'ITR3'] as const)(
+    'generates section 112A details and aggregates for %s',
+    (form) => {
+      const draft = emptyDraft();
+      draft.records.gains = [
+        {
+          name: 'Synthetic security',
+          isin: 'INE000A01011',
+          quantity: '10',
+          classification: '112A',
+          purchaseDate: '2017-01-01',
+          saleDate: '2025-05-01',
+          cost: '1000',
+          historicalValue: '2000',
+          proceeds: '3000',
+          expenses: '100',
+        },
+      ];
+      const root: Record<string, unknown> = {};
+      generateGuidedSchedules(draft, form, root);
+      expect(root.Schedule112A).toMatchObject({
+        CostAcqWithoutIndx112A: 2000,
+        Deductions112A: 2100,
+        Balance112A: 900,
+        Schedule112ADtls: [
+          {
+            ShareOnOrBefore: 'BE',
+            FairMktValuePerShareunit: 200,
+            Balance: 900,
+          },
+        ],
+      });
+      expect(
+        validateCompleteOfficial(root, form).filter(
+          (issue) => !issue.message.includes('required property'),
+        ),
+      ).toEqual([]);
+    },
+  );
+  it.each(['ITR2', 'ITR3'] as const)(
+    'generates country/head FSI and section-wise TR totals in %s',
+    (form) => {
+      const draft = emptyDraft();
+      draft.records.foreignDisclosures = [
+        {
+          type: 'fsi',
+          country: 'USA',
+          foreignTaxIdOrPassport: 'SYNTHETIC-TIN',
+          incomeHead: 'salary',
+          income: '100000',
+          foreignTax: '10000',
+          taxPayableInIndia: '15000',
+          relief: '10000',
+          treaty: '90',
+          treatyArticle: '16',
+        },
+        {
+          type: 'fsi',
+          country: 'USA',
+          foreignTaxIdOrPassport: 'SYNTHETIC-TIN',
+          incomeHead: 'other-sources',
+          income: '10000',
+          foreignTax: '1000',
+          taxPayableInIndia: '1500',
+          relief: '1000',
+          treaty: '90',
+        },
+      ];
+      const root: Record<string, unknown> = {};
+      expect(generateGuidedSchedules(draft, form, root)).toEqual([]);
+      expect(root.ScheduleFSI).toMatchObject({
+        ScheduleFSIDtls: [
+          {
+            CountryName: 'UNITED STATES OF AMERICA',
+            IncFromSal: { IncFrmOutsideInd: 100000, TaxReliefinInd: 10000 },
+            TotalCountryWise: {
+              IncFrmOutsideInd: 110000,
+              TaxReliefinInd: 11000,
+            },
+          },
+        ],
+      });
+      expect(root.ScheduleTR1).toMatchObject({
+        TotalTaxReliefOutsideIndia: 11000,
+        TaxReliefOutsideIndiaDTAA: 11000,
+        TaxReliefOutsideIndiaNotDTAA: 0,
+      });
+      expect(
+        validateCompleteOfficial(root, form).filter(
+          (issue) => !issue.message.includes('required property'),
+        ),
+      ).toEqual([]);
+    },
+  );
+  it('rejects unsupported foreign-income heads and excess relief', () => {
+    const draft = emptyDraft();
+    draft.records.foreignDisclosures = [
+      {
+        type: 'fsi',
+        incomeHead: 'unknown',
+        income: '1000',
+        foreignTax: '100',
+        taxPayableInIndia: '80',
+        relief: '90',
+      },
+    ];
+    const issues = validateDraft(draft);
+    expect(issues.some((issue) => issue.fieldPath.endsWith('incomeHead'))).toBe(
+      true,
+    );
+    expect(issues.some((issue) => issue.fieldPath.endsWith('relief'))).toBe(
+      true,
+    );
+  });
+  it.each(['ITR1', 'ITR2', 'ITR3', 'ITR4'] as const)(
+    'rejects inconsistent official salary arithmetic in %s',
+    (form) => {
+      const detailed = form === 'ITR2' || form === 'ITR3';
+      const values = detailed
+        ? {
+            ScheduleS: {
+              Salaries: [
+                {
+                  Salarys: {
+                    Salary: 1000,
+                    ValueOfPerquisites: 100,
+                    ProfitsinLieuOfSalary: 0,
+                    GrossSalary: 1200,
+                  },
+                },
+              ],
+              TotalGrossSalary: 1300,
+            },
+          }
+        : {
+            [form === 'ITR1' ? 'ITR1_IncomeDeductions' : 'IncomeDeductions']: {
+              Salary: 1000,
+              PerquisitesValue: 100,
+              ProfitsInSalary: 0,
+              GrossSalary: 1200,
+            },
+          };
+      expect(
+        validateOfficial(values, form).some((issue) =>
+          issue.message.includes('sum of'),
+        ),
+      ).toBe(true);
+      expect(
+        validateCompleteOfficial(values, form).some((issue) =>
+          issue.message.includes('sum of'),
+        ),
+      ).toBe(true);
+    },
+  );
+  it('rejects official VDA totals that offset a loss', () => {
+    const values = {
+      ScheduleVDA: {
+        ScheduleVDADtls: [
+          {
+            AcquisitionCost: 1000,
+            ConsidReceived: 500,
+            IncomeFromVDA: -500,
+            HeadUndIncTaxed: 'CG',
+          },
+        ],
+        TotIncCapGain: -500,
+      },
+    };
+    expect(
+      validateOfficial(values, 'ITR2').some((issue) =>
+        issue.message.includes('loss restricted to zero'),
+      ),
+    ).toBe(true);
+  });
+  it.each(['ITR2', 'ITR3'] as const)(
+    'maps every detailed foreign-asset category using %s schema names',
+    (form) => {
+      const draft = emptyDraft();
+      draft.records.foreignDisclosures = [
+        'fa-a1',
+        'fa-a2',
+        'fa-a3',
+        'fa-a4',
+        'fa-b',
+        'fa-c',
+        'fa-d',
+        'fa-e',
+        'fa-f',
+        'fa-g',
+      ].map((type) => ({
+        type,
+        name: 'Synthetic institution',
+        optionalEntityName: 'Synthetic entity',
+        address: 'Synthetic foreign address',
+        country: 'United States',
+        postalCode: '12345',
+        acquired: '2024-01-01',
+        peak: '1000',
+        closing: '500',
+        income: '10',
+        grossInterest: '10',
+        grossPayments: '10',
+        totalInvestment: '500',
+        initialInvestment: '500',
+        cashSurrenderValue: '500',
+        incomeTaxable: '10',
+      }));
+      const root: Record<string, unknown> = {};
+      generateGuidedSchedules(draft, form, root);
+      expect(Object.keys(root.ScheduleFA as object)).toHaveLength(10);
+      expect(
+        validateCompleteOfficial(root, form).filter(
+          (issue) => !issue.message.includes('required property'),
+        ),
+      ).toEqual([]);
+    },
+  );
+  it('generates each vehicle minimum without offsetting it against another vehicle', () => {
+    const draft = emptyDraft();
+    draft.records.vehicles = [
+      {
+        registration: 'DL01AA1234',
+        type: 'heavy',
+        tonnage: '15',
+        months: '2',
+        profit: '1',
+      },
+      {
+        registration: 'DL01AA1235',
+        type: 'other',
+        tonnage: '10',
+        months: '1',
+        profit: '10000',
+      },
+    ];
+    const root: Record<string, unknown> = {};
+    generateGuidedSchedules(draft, 'ITR4', root);
+    expect(root.ScheduleBP).toMatchObject({
+      PersumptiveInc44AE: { TotPersumInc44AE: 40000 },
+      GoodsDtlsUs44AE: [
+        { PresumptiveIncome: 30000 },
+        { PresumptiveIncome: 10000 },
+      ],
+    });
+    expect(
+      validateCompleteOfficial(root, 'ITR4').filter(
+        (issue) => !issue.message.includes('required property'),
+      ),
+    ).toEqual([]);
+  });
+  it('retains official property occupancy, interest and deduction claim sections', () => {
+    const result = guidedPrefill({
+      IncomeDeductions: {
+        PropertyDetails: [
+          {
+            ifLetOut: 'D',
+            AsseseeShareProperty: 50,
+            AddressDetailWithZipCode: { AddrDetail: 'Synthetic property' },
+            Rentdetails: { IntOnBorwCap: 10000 },
+          },
+        ],
+        UsrDeductUndChapVIA: { Section80CCC: 1000, Section80CCDEmployer: 2000 },
+      },
+    });
+    expect(result.property[0]).toMatchObject({
+      occupancy: 'deemed-let-out',
+      interest: '10000',
+      address: 'Synthetic property',
+      share: '50',
+    });
+    expect(result.deductions.map((row) => row.section)).toEqual([
+      '80CCC',
+      '80CCD2',
+    ]);
+  });
+  it.each(['ITR1', 'ITR2', 'ITR3', 'ITR4'] as const)(
+    'generates property and deduction source fields for %s',
+    (form) => {
+      const draft = emptyDraft();
+      draft.records.property = [
+        {
+          address: 'Synthetic property',
+          occupancy: 'let-out',
+          share: '100',
+          rent: '120000',
+          municipalTax: '1000',
+          interest: '10000',
+        },
+      ];
+      draft.records.deductions = [
+        { section: '80CCD2', amount: '5000' },
+        { section: '80CCD2', amount: '1000' },
+      ];
+      const root: Record<string, unknown> = {};
+      expect(generateGuidedSchedules(draft, form, root)).toEqual([]);
+      const detailed = form === 'ITR2' || form === 'ITR3';
+      expect(
+        root[
+          detailed
+            ? 'ScheduleHP'
+            : form === 'ITR1'
+              ? 'ITR1_IncomeDeductions'
+              : 'IncomeDeductions'
+        ],
+      ).toMatchObject({
+        PropertyDetails: [
+          {
+            Rentdetails: {
+              AnnualLetableValue: 120000,
+              LocalTaxes: 1000,
+              IntOnBorwCap: 10000,
+            },
+          },
+        ],
+      });
+      expect(
+        root[
+          detailed
+            ? 'ScheduleVIA'
+            : form === 'ITR1'
+              ? 'ITR1_IncomeDeductions'
+              : 'IncomeDeductions'
+        ],
+      ).toMatchObject({ UsrDeductUndChapVIA: { Section80CCDEmployer: 6000 } });
+      expect(
+        validateCompleteOfficial(root, form).filter(
+          (issue) => !issue.message.includes('required property'),
+        ),
+      ).toEqual([]);
+    },
+  );
+  it('generates VDA gains per transfer without offsetting a loss', () => {
+    const draft = emptyDraft();
+    draft.records.vda = [
+      {
+        category: 'investment',
+        purchaseDate: '2024-01-01',
+        saleDate: '2025-06-01',
+        proceeds: '2000',
+        cost: '1000',
+      },
+      { category: 'investment', proceeds: '500', cost: '1000' },
+      { category: 'business', proceeds: '3000', cost: '1000' },
+    ];
+    const root: Record<string, unknown> = {};
+    generateGuidedSchedules(draft, 'ITR3', root);
+    expect(root.ScheduleVDA).toMatchObject({
+      TotIncCapGain: 1000,
+      TotIncBusiness: 2000,
+      ScheduleVDADtls: [
+        { IncomeFromVDA: 1000 },
+        { IncomeFromVDA: 0 },
+        { IncomeFromVDA: 2000 },
+      ],
+    });
+    expect(
+      validateCompleteOfficial(root, 'ITR3').filter(
+        (issue) => !issue.message.includes('required property'),
+      ),
+    ).toEqual([]);
+  });
+  it('calculates each presumptive business minimum before aggregating', () => {
+    const draft = emptyDraft();
+    draft.records.business = [
+      { method: '44AD', cash: '100000', profit: '20000' },
+      { method: '44AD', cash: '100000', profit: '0' },
+      { method: '44ADA', digital: '100000', profit: '0' },
+    ];
+    const root: Record<string, unknown> = {};
+    generateGuidedSchedules(draft, 'ITR4', root);
+    expect(root.ScheduleBP).toMatchObject({
+      PersumptiveInc44AD: {
+        TotPersumptiveInc44AD: 28000,
+        GrsTotalTrnOver: 200000,
+      },
+      PersumptiveInc44ADA: { TotPersumptiveInc44ADA: 50000 },
+    });
+    expect(
+      validateCompleteOfficial(root, 'ITR4').filter(
+        (issue) => !issue.message.includes('required property'),
+      ),
+    ).toEqual([]);
+  });
+  it.each(['0', '13', '1.5', '-1'])(
+    'rejects invalid vehicle ownership months %s',
+    (months) => {
+      const draft = emptyDraft();
+      draft.records.vehicles = [{ months }];
+      expect(
+        validateDraft(draft).some(
+          (issue) => issue.fieldPath === 'records.vehicles.0.months',
+        ),
+      ).toBe(true);
+    },
+  );
+  it('rejects duplicate bank accounts and differently padded duplicate challans', () => {
+    const draft = emptyDraft();
+    draft.records.banks = [
+      { ifsc: 'ABCD0123456', accountNumber: '12345678' },
+      { ifsc: 'ABCD0123456', accountNumber: '12345678' },
+    ];
+    draft.records.credits = [
+      { type: 'advance', bsr: '1234567', serial: '00001', date: '2025-06-15' },
+      {
+        type: 'self-assessment',
+        bsr: '1234567',
+        serial: '1',
+        date: '2025-06-15',
+      },
+    ];
+    const issues = validateDraft(draft);
+    expect(
+      issues.some(
+        (issue) => issue.fieldPath === 'records.banks.1.accountNumber',
+      ),
+    ).toBe(true);
+    expect(
+      issues.some((issue) => issue.fieldPath === 'records.credits.1.serial'),
+    ).toBe(true);
+  });
+  it('keeps generated rounded salary components and totals consistent', () => {
+    const draft = emptyDraft();
+    draft.records.salary = [
+      { gross: '100.50', perquisites: '0.50', profitsInLieu: '0.50', tds: '1' },
+      { gross: '100.50' },
+    ];
+    const root: Record<string, unknown> = {};
+    generateGuidedSchedules(draft, 'ITR2', root);
+    expect(root.ScheduleS).toMatchObject({
+      TotalGrossSalary: 204,
+      Salaries: [
+        {
+          Salarys: {
+            Salary: 101,
+            ValueOfPerquisites: 1,
+            ProfitsinLieuOfSalary: 1,
+            GrossSalary: 103,
+          },
+        },
+        { Salarys: { GrossSalary: 101 } },
+      ],
+    });
+    expect(root.ScheduleTDS1).toMatchObject({
+      TDSonSalary: [{ TotalTDSSal: 1 }],
+    });
+    expect(JSON.stringify(root.ScheduleTDS1)).not.toContain('IncChrgSal');
+  });
+  it.each(['ITR1', 'ITR2', 'ITR3', 'ITR4'] as const)(
+    'rejects impossible payment dates in %s official schedules',
+    (form) => {
+      const key = form === 'ITR1' ? 'TaxPayments' : 'ScheduleIT';
+      const values = {
+        [key]: {
+          TaxPayment: [
+            {
+              BSRCode: '1234567',
+              SrlNoOfChaln: 1,
+              Amt: 100,
+              DateDep: '2025-02-30',
+            },
+          ],
+        },
+      };
+      expect(
+        validateOfficial(values, form).some((issue) =>
+          issue.message.includes('calendar date'),
+        ),
+      ).toBe(true);
+      expect(
+        validateCompleteOfficial(values, form).some((issue) =>
+          issue.message.includes('calendar date'),
+        ),
+      ).toBe(true);
+      values[key].TaxPayment[0].DateDep = '2024-02-29';
+      expect(validateOfficial(values, form)).toEqual([]);
+    },
+  );
+  it.each(['ITR1', 'ITR2', 'ITR3', 'ITR4'] as const)(
+    'generates source schedules for %s without changing the draft',
+    (form) => {
+      const draft = emptyDraft();
+      draft.records.salary = [
+        {
+          name: 'Synthetic employer',
+          tan: 'DELA12345E',
+          category: 'private',
+          gross: '100000',
+          perquisites: '5000',
+          profitsInLieu: '1000',
+          tds: '100',
+        },
+      ];
+      draft.records.interest = [
+        { type: 'savings', amount: '100.25' },
+        { type: 'savings', amount: '100.25' },
+      ];
+      draft.records.dividends = [{ source: 'domestic', amount: '300' }];
+      draft.records.credits = [
+        {
+          type: 'advance',
+          bsr: '1234567',
+          serial: '00123',
+          date: '2025-06-15',
+          amount: '500',
+        },
+      ];
+      const before = structuredClone(draft);
+      const root: Record<string, unknown> = {};
+      expect(generateGuidedSchedules(draft, form, root)).toEqual([]);
+      const detailed = ['ITR2', 'ITR3'].includes(form);
+      expect(
+        root[form === 'ITR1' ? 'TaxPayments' : 'ScheduleIT'],
+      ).toMatchObject({
+        TaxPayment: [{ Amt: 500, SrlNoOfChaln: 123 }],
+      });
+      if (detailed) {
+        expect(root.ScheduleS).toMatchObject({ TotalGrossSalary: 106000 });
+        expect(root.ScheduleOS).toMatchObject({
+          IncOthThanOwnRaceHorse: {
+            IntrstFrmSavingBank: 201,
+            DividendGross: 300,
+          },
+        });
+      } else
+        expect(
+          root[form === 'ITR1' ? 'ITR1_IncomeDeductions' : 'IncomeDeductions'],
+        ).toMatchObject({ GrossSalary: 106000 });
+      const fieldIssues = validateCompleteOfficial(root, form).filter(
+        (issue) => !issue.message.includes('required property'),
+      );
+      expect(fieldIssues).toEqual([]);
+      expect(generateGuidedSchedules(draft, form, root)).toEqual([]);
+      expect(draft).toEqual(before);
+    },
+  );
+  it('preserves imported schedules and reports conflicts', () => {
+    const draft = emptyDraft();
+    draft.records.salary = [{ gross: '1000' }];
+    const root = { ITR1_IncomeDeductions: { GrossSalary: 2000 } };
+    expect(
+      generateGuidedSchedules(draft, 'ITR1', root).some((issue) =>
+        issue.fieldPath.endsWith('GrossSalary'),
+      ),
+    ).toBe(true);
+    expect(root.ITR1_IncomeDeductions.GrossSalary).toBe(2000);
+  });
+  it('imports official salary components and other-source names without losing income', () => {
+    const prefill = guidedPrefill({
+      ScheduleS: {
+        Salaries: [
+          {
+            Salarys: {
+              Salary: 1000,
+              ValueOfPerquisites: 200,
+              ProfitsinLieuOfSalary: 300,
+            },
+          },
+        ],
+      },
+      ScheduleOS: {
+        IncOthThanOwnRaceHorse: {
+          IntrstFrmSavingBank: 400,
+          IntrstFrmIncmTaxRefund: 500,
+          DividendGross: 600,
+        },
+      },
+    });
+    expect(prefill.salary[0]).toMatchObject({
+      gross: '1000',
+      perquisites: '200',
+      profitsInLieu: '300',
+    });
+    expect(prefill.interest.map((row) => row.amount)).toEqual(['400', '500']);
+    expect(prefill.dividends[0].amount).toBe('600');
+  });
+  it.each(MODULES)('checks every typed field in $id', (module) => {
+    const special: Record<string, string> = {
+      months: '12',
+      bsr: '1234567',
+      serial: '12345',
+      pan: 'ABCDE1234F',
+      landlordPan: 'ABCDE1234F',
+      coownerPan: 'ABCDE1234F',
+      tenantPan: 'ABCDE1234F',
+      representativePan: 'ABCDE1234F',
+      buyerPan: 'ABCDE1234F',
+      firmPan: 'ABCDE1234F',
+      tan: 'ABCD12345E',
+      employerTan: 'ABCD12345E',
+      ifsc: 'ABCD0123456',
+      doneePin: '110001',
+      aadhaar: '999912345678',
+    };
+    for (const field of module.fields) {
+      const valid =
+        (module.id === 'residency' &&
+        ['daysIndia', 'priorDaysIndia'].includes(field.key)
+          ? '12'
+          : undefined) ||
+        special[field.key] ||
+        field.options?.[0] ||
+        (field.kind === 'amount'
+          ? '12.50'
+          : field.kind === 'date'
+            ? '2025-01-15'
+            : field.kind === 'email'
+              ? 'test@example.com'
+              : undefined);
+      if (!valid) continue;
+      expect(fieldValueError(module.id, field, valid)).toBeUndefined();
+      expect(fieldValueError(module.id, field, 'invalid!')).toBeDefined();
+    }
+  });
+  it.each([
+    ['daysIndia', '0', true],
+    ['daysIndia', '365', true],
+    ['daysIndia', '366', false],
+    ['daysIndia', '12.5', false],
+    ['priorDaysIndia', '1461', true],
+    ['priorDaysIndia', '1462', false],
+    ['priorDaysIndia', '-1', false],
+  ])('checks residency %s = %s', (key, value, valid) => {
+    const field = MODULES.find(
+      (module) => module.id === 'residency',
+    )!.fields.find((item) => item.key === key)!;
+    expect(!fieldValueError('residency', field, value)).toBe(valid);
+    const draft = emptyDraft();
+    draft.records.residency = [{ [key]: value }];
+    expect(
+      validateDraft(draft).some(
+        (issue) => issue.fieldPath === `records.residency.0.${key}`,
+      ),
+    ).toBe(!valid);
+  });
+  it.each(MODULES)('rejects an invalid typed field in $id', (module) => {
+    const field = module.fields.find((item) =>
+      ['amount', 'date', 'email', 'select'].includes(item.kind),
+    );
+    const draft = emptyDraft();
+    const key = field?.key || 'unknownField';
+    draft.records[module.id] = [{ [key]: 'invalid!' }];
+    expect(
+      validateDraft(draft).some(
+        (issue) =>
+          issue.fieldPath === `records.${module.id}.0.${key}` &&
+          issue.severity === 'error',
+      ),
+    ).toBe(true);
   });
 });

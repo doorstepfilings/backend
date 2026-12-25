@@ -5,8 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, type Payment } from '@prisma/client';
-import { PrismaService } from '../../../shared/services/prisma.service';
-import { resolvePaymentServiceIds } from './payment-service-ids';
+import { PrismaService } from '../../../shared/database/prisma.service';
+import { resolvePaymentServiceIds } from '../../payments/domain/payment-service-ids';
 import {
   toUserServiceResource,
   type UserServiceRecord,
@@ -19,7 +19,7 @@ import {
   isSettledPaymentRecord,
   PAYMENT_STATUS,
   USER_SERVICE_PAYMENT_PENDING_STATUS,
-} from './payment-status';
+} from '../../payments/domain/payment-status';
 import {
   DocumentUploadService,
   type UploadedDocumentFile,

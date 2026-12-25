@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { SelfItrController } from './self-itr.controller';
-import { SelfItrService } from './self-itr.service';
-import { SelfItrPrivateStorage } from './private-storage.service';
-import { SelfItrAccountantController } from './self-itr-accountant.controller';
-import { SelfItrHistoryController } from './self-itr-history.controller';
+import { SelfItrController } from './presentation/http/self-itr.controller';
+import { SelfItrService } from './application/self-itr.service';
+import { SelfItrPrivateStorage } from './infrastructure/storage/private-storage.service';
+import { SelfItrAccountantController } from './presentation/http/self-itr-accountant.controller';
+import { SelfItrHistoryController } from './presentation/http/self-itr-history.controller';
 
 @Module({
   controllers: [

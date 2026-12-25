@@ -5,7 +5,7 @@ import { hash } from 'bcryptjs';
 import { AuthService } from './auth.service';
 import { createRegistrationProof } from './registration-proof';
 import { NotificationService } from '../../communication/notification.service';
-import { PrismaService } from '../../../shared/services/prisma.service';
+import { PrismaService } from '../../../shared/database/prisma.service';
 
 describe('AuthService', () => {
   let service: AuthService;

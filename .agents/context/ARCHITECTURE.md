@@ -1,5 +1,14 @@
 # DoorstepFilings backend architecture
 
+## Folder structure implementation (25 December 2026)
+
+- The repository remains a NestJS modular monolith. See `docs/architecture/folder-structure.md` for the implemented layout; the optional monorepo/worker/service stages in the design proposal are not deployed by this refactor.
+- `src/modules/payments/` owns the existing payment, webhook and user-order controllers, PaymentService, pure payment helpers and invoice template. `OperationsModule` imports and re-exports `PaymentsModule`; old operation payment import paths re-export the same classes/functions.
+- Canonical shared infrastructure now lives in `src/shared/database/`, `shared/pdf/`, `shared/storage/` and `shared/observability/`. Existing services/http entry points remain compatibility exports. Prisma/SharedModule global behavior is unchanged.
+- Self ITR canonical contract/metadata is `src/modules/self-itr/domain/itr-domain.ts`; the former root is a compatibility barrel. Synchronize the frontend contract from the canonical implementation, not the barrel. Parsers live in `infrastructure/imports/`, private storage in `infrastructure/storage/`, and the schema adapter plus unchanged pinned JSON in `infrastructure/schemas/`.
+- Nest asset copying preserves the schema JSON and `modules/payments/templates/invoice.hbs` in build output. All four compiled schemas were exercised from a working directory without source assets, and the invoice template matched the baseline bytes.
+- Existing data ownership, transactions, expectedVersion, endpoint decorators, provider tokens and API responses are retained. The structure does not add a broker, outbox, separate payment database or worker deployment.
+
 ## Python MCP adapter foundation (22 December 2026)
 
 - `mcp-server-python/` is an isolated uv package using Python 3.15 and MCP SDK 2.4.0. It defines seven tools, typed input/output boundaries, bounded backend HTTP calls and token introspection.
@@ -22,6 +31,24 @@
 - `.agents/context/FEATURE_INDEX.json` is a locally generated path/export/hash candidate map, not a semantic duplicate detector. Per-task original indexes live under ignored `.agents/local/reuse/`; authored architecture/skill updates remain reviewed.
 
 ## Self ITR
+
+Draft JSON preview uses authenticated `POST /self-itr/payload-preview`.
+The service maps guided identity/address fields and source salary components,
+salary TDS, basic interest, domestic dividends and advance/self-assessment payments.
+`application/itr-prefill.ts` also maps source property/co-owner/tenant particulars,
+deduction claims, VDA transfer gains, ITR4 presumptive 44AD/44ADA/44AE income and
+the ten detailed Schedule FA categories. Missing source particulars remain schema issues.
+Official arithmetic checks compare salary components/employer totals, VDA transfer/head
+totals and presumptive receipt components. Guided validation rejects repeated bank
+accounts/challans and invalid vehicle ownership months or payment identifiers.
+It preserves imported schedule values and reports conflicts. Complete guided
+validation and the pinned official envelope schema identify missing details.
+Calendar validation rejects impossible official dates in partial and complete checks.
+Other schedules and computed totals require reconciliation. The response never indicates filing readiness.
+State helpers translate imported codes to guided choices and preserve ambiguous codes.
+Preview and schema checks use the calculated form when no explicit form is selected.
+Form promotion uses the selected tax regime. Shared field validation checks input formats,
+identifier checksums and residency day bounds before draft storage.
 
 Bank field metadata supports six labelled account types (Saving, Cash Credit, CGAS, Current, Non Resident, Other). Refund nomination, overseas country and SWIFT/IBAN remain recognized hidden legacy fields. Submission requires at least one bank account rather than a value from the hidden nomination control; account-type, account-number and domestic IFSC validation remain active.
 
@@ -80,3 +107,8 @@ The preparation and accountant handoff journeys are implemented. Full statutory 
 - `src/modules/identity/infrastructure/auth/roles.guard.ts`: resolves handler and class-level `@Roles(...)` metadata via `reflector.getAllAndOverride`, allowing method-level overrides while enforcing controller-level role guards.
 - `src/config/observe.config.ts`, `src/main.ts`, `src/app.module.ts`: opt-in `@nestjs/observe` instrumentation (`OBSERVE_ENABLED=true` with `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET`), disabled by default, with `http.capture: false` and redaction for tax/auth keys and PAN/Aadhaar patterns.
 - `test/nestjs-esm-transformer.cjs`: CommonJS Jest transformer for NestJS 12 ESM packages in unit and E2E test suites.
+
+## Domain-Wise Layering & Architecture Skill (25 December 2026)
+- `.agents/shared/skills/filings-architecture-refactor/` and role `filings-architect` in `.agents/shared/workflow.json` (synced to `doorstepfilings-frontend`): standardizes full-project code review, Next.js 16 App Router conventions, and NestJS 12 domain-driven layering (`presentation/`, `application/`, `domain/`, `infrastructure/`).
+- `src/modules/media/`, `src/modules/communication/`, `src/modules/mcp-access/`, and `src/modules/self-itr/` are organized into `presentation/`, `application/`, `domain/`, and `infrastructure/` layers, with backward-compatible barrel re-exports at `communication/notification.service.ts` and `self-itr/self-itr.service.ts`.
+- Frontend `doorstepfilings-frontend/app/` is organized into Next.js Route Groups `(public)`, `(auth)`, `(customer)`, `(accountant)`, `(rm)`, `(admin)` with per-portal `loading.tsx`/`error.tsx` boundaries and Server Component public pages (`/`, `/about`, `/confidentiality`, `/disclaimer`, `/privacy`, `/refund`, `/terms`).

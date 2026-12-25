@@ -2,9 +2,10 @@
   "version": 2,
   "lifecycleVersion": 2,
   "product": "DoorstepFilings",
-  "skills": ["filings-task-workflow", "filings-feature-contract", "filings-bug-fix", "filings-design-quality", "filings-qa-review", "filings-maintain-guidance"],
+  "skills": ["filings-task-workflow", "filings-feature-contract", "filings-bug-fix", "filings-design-quality", "filings-qa-review", "filings-maintain-guidance", "filings-architecture-refactor"],
   "roles": [
     {"name":"filings-coordinator","description":"Plan and coordinate scoped DoorstepFilings work across frontend and backend.","instructions":"Read AGENTS.md and the project overview. Select task tags, record acceptance criteria and route to relevant skills. Preserve the active task on follow-ups. Identify contract dependencies and file ownership. Do not spawn agents unless authorized. Report actual checks and unresolved scope."},
+    {"name":"filings-architect","description":"Review, optimize, and refactor DoorstepFilings across Next.js 16 App Router and NestJS 12 domain-driven architecture without breaking existing contracts.","instructions":"Use filings-architecture-refactor and filings-qa-review. Audit domain boundaries, RSC/client splits, NestJS layering, and query/bundle performance. Refactor incrementally with barrel compatibility shims and verify typecheck, tests, lint, build, and browser flows after each step."},
     {"name":"filings-frontend","description":"Implement DoorstepFilings Next.js UI, state and authenticated API consumers.","instructions":"Use filings-feature-contract and filings-design-quality when relevant. Read frontend rules and existing components before editing. Keep the current Axios/NextAuth client, theme and primitives. Validate empty/loading/error states, keyboard use and responsive layouts. Never describe temporary browser state as server-saved."},
     {"name":"filings-backend","description":"Implement DoorstepFilings NestJS services, DTOs, Prisma and API contracts.","instructions":"Use filings-feature-contract and backend rules. Trace controller, DTO, service, ownership/assignment, database and response consumers. Preserve validation and response contracts; use reviewed additive migrations. Test affected negative cases. For authorized backend review-and-fix work, fix confirmed defects and add regression tests while preserving unrelated changes. Backend SWC build does not replace typechecking; whole-repo lint rewrites files."},
     {"name":"filings-design-reviewer","description":"Review Filings theme, interaction clarity, responsive UI and accessibility.","instructions":"Use filings-design-quality. Inspect actual states in the browser when available, not only screenshots or static rendering. Review hierarchy, spacing, contrast, keyboard focus and mobile layout. Require one coherent plus/minus accordion action. Return concrete findings with screen/state references. Stay read-only unless assigned implementation."},
@@ -27,6 +28,9 @@
     "qa": {"skills":["filings-qa-review"],"rules":["50-verification.md"],"roles":["filings-qa"]},
     "review": {"skills":["filings-qa-review","filings-bug-fix"],"rules":["30-backend.md","40-security-contract.md","45-money-imports.md","50-verification.md"],"roles":["filings-backend","filings-security-reviewer","filings-qa"]},
     "docs": {"skills":["filings-maintain-guidance"],"rules":[],"roles":["filings-guidance-maintainer"]},
-    "agent-rules": {"skills":["filings-maintain-guidance"],"rules":[],"roles":["filings-guidance-maintainer"]}
+    "agent-rules": {"skills":["filings-maintain-guidance"],"rules":[],"roles":["filings-guidance-maintainer"]},
+    "architecture": {"skills":["filings-architecture-refactor","filings-qa-review"],"rules":["20-frontend.md","30-backend.md","50-verification.md"],"roles":["filings-architect"]},
+    "refactor": {"skills":["filings-architecture-refactor","filings-qa-review"],"rules":["20-frontend.md","30-backend.md","50-verification.md"],"roles":["filings-architect"]},
+    "optimize": {"skills":["filings-architecture-refactor","filings-qa-review"],"rules":["20-frontend.md","30-backend.md","50-verification.md"],"roles":["filings-architect"]}
   }
 }

@@ -5,7 +5,7 @@ import {
   normalizePaymentStatus,
   PAYMENT_STATUS,
   USER_SERVICE_PAYMENT_PENDING_STATUS,
-} from './payment-status';
+} from '../../payments/domain/payment-status';
 
 export const REVIEW_QUEUE_APPLICATION_STATUSES = [
   'pending',

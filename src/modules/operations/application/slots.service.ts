@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../shared/services/prisma.service';
-import { USER_SERVICE_PAYMENT_PENDING_STATUS } from './payment-status';
+import { PrismaService } from '../../../shared/database/prisma.service';
+import { USER_SERVICE_PAYMENT_PENDING_STATUS } from '../../payments/domain/payment-status';
 
 @Injectable()
 export class SlotsService {

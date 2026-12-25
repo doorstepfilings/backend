@@ -3,7 +3,7 @@ import {
   type UploadedDocumentFile,
 } from './document-upload.service';
 import * as fs from 'fs';
-import { resolveStorageFilePath } from '../../../shared/http/storage-file-resolver';
+import { resolveStorageFilePath } from '../../../shared/storage/storage-file-resolver';
 
 jest.mock('fs', () => ({
   existsSync: jest.fn(() => true),
@@ -11,7 +11,7 @@ jest.mock('fs', () => ({
   writeFileSync: jest.fn(),
   unlinkSync: jest.fn(),
 }));
-jest.mock('../../../shared/http/storage-file-resolver', () => ({
+jest.mock('../../../shared/storage/storage-file-resolver', () => ({
   resolveStorageFilePath: jest.fn((p: string) => p),
 }));
 

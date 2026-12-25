@@ -9,15 +9,15 @@ import { AppModule } from './app.module';
 import type { AppEnvironment } from './config/environment';
 import { ObserveInstrument, isObserveEnabled } from './config/observe.config';
 import { ApiExceptionFilter } from './shared/http/api-exception.filter';
-import { isPrivateServiceStorageRequest } from './shared/http/private-service-document-path';
+import { isPrivateServiceStorageRequest } from './shared/storage/private-service-document-path';
 import {
   createHttpRequestLogger,
   REQUEST_ID_HEADER,
-} from './shared/http/http-request-logger';
+} from './shared/observability/http-request-logger';
 import {
   buildStorageRoots,
   resolveStorageFilePath,
-} from './shared/http/storage-file-resolver';
+} from './shared/storage/storage-file-resolver';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {

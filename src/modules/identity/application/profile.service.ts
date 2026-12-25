@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { compare, hash } from 'bcryptjs';
-import { PrismaService } from '../../../shared/services/prisma.service';
+import { PrismaService } from '../../../shared/database/prisma.service';
 import { toUserResource } from './identity.mapper';
 import { ChangePasswordDto } from '../presentation/http/dto/change-password.dto';
 import { UpdateProfileDto } from '../presentation/http/dto/update-profile.dto';

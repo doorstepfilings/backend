@@ -8,7 +8,7 @@ import {
   BadRequestException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { PrismaService } from '../../../shared/services/prisma.service';
+import { PrismaService } from '../../../shared/database/prisma.service';
 import { toUserResource } from '../../identity/application/identity.mapper';
 import { toUserServiceResource } from '../../operations/application/operations.mapper';
 import {
@@ -18,7 +18,7 @@ import {
 import {
   getPaidPaymentStatusValues,
   HIDDEN_USER_SERVICE_STATUSES,
-} from '../../operations/application/payment-status';
+} from '../../payments/domain/payment-status';
 import {
   DocumentUploadService,
   type UploadedDocumentFile,

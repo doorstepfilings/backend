@@ -2,7 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { hash } from 'bcryptjs';
 import * as dotenv from 'dotenv';
 import servicesSeedData from './seed-data/services.seed-data';
-import { createPrismaClientOptions } from '../shared/services/prisma-client-options';
+import { createPrismaClientOptions } from '../shared/database/prisma-client-options';
 import { UniqueIDGenerator } from '../shared/utils/unique-id.generator';
 
 dotenv.config();
