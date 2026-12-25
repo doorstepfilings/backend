@@ -135,6 +135,17 @@ export function officialSchema(form: ItrForm) {
         'schemas',
         source.file,
       ),
+      join(
+        __dirname,
+        '..',
+        '..',
+        '..',
+        'src',
+        'modules',
+        'self-itr',
+        'schemas',
+        source.file,
+      ),
       join(process.cwd(), 'src', 'modules', 'self-itr', 'schemas', source.file),
     ].find((candidate) => existsSync(candidate)) ??
     join(__dirname, 'schemas', source.file);
