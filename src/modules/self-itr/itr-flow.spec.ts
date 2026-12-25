@@ -66,7 +66,7 @@ export function validDraft() {
     contact: [
       {
         pan: 'ABCDE1234F',
-        aadhaar: '123412341234',
+        aadhaar: '999912345678',
         mobile: '9876543210',
         email: 'sample@example.com',
       },
@@ -178,17 +178,34 @@ describe('Self ITR field coverage and compatibility', () => {
         message: 'Aadhaar is required.',
       }),
     );
-    for (const invalid of ['12341234123', '1234123412345', '12341234123X']) {
+    for (const invalid of [
+      '12341234123',
+      '1234123412345',
+      '12341234123X',
+      '123456789012',
+    ]) {
       draft.records.contact[0].aadhaar = invalid;
       expect(validateDraft(draft, true)).toContainEqual(
         expect.objectContaining({
           fieldPath: 'records.contact.0.aadhaar',
-          message: 'Aadhaar must contain 12 digits.',
+          message: 'Enter a valid 12-digit Aadhaar number.',
         }),
       );
     }
-    draft.records.contact[0].aadhaar = '123412341234';
+    draft.records.contact[0].aadhaar = '999912345678';
     expect(validateDraft(draft, true)).toEqual([]);
+  });
+
+  it('applies surcharge marginal relief above 50L and guards blank residency recommendation', () => {
+    expect(recommendForm(emptyDraft()).form).toBe('ITR1');
+
+    const high = validDraft();
+    high.records.salary = [
+      { name: 'Sample employer', tan: 'ABCD12345E', gross: '5200000' },
+    ];
+    const calc = calculateReturn(high, 1);
+    expect(calc.selected.marginalRelief).toBe('24250.00');
+    expect(calc.selected.totalTax).toBe('1253200.00');
   });
   it('rejects prototype keys and excessively nested objects', () => {
     expect(() => assertSafeJson(JSON.parse('{"__proto__":{"x":1}}'))).toThrow();

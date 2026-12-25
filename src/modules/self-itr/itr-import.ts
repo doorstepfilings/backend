@@ -78,11 +78,15 @@ function templateRecords(rows: string[][], moduleId: string): Entry[] {
     throw new BadRequestException(
       'Template is empty or contains too many rows.',
     );
-  const keys = headers.map((h) => h.replace(/^\uFEFF/, '').trim());
-  if (
-    new Set(keys).size !== keys.length ||
-    keys.some((k) => !mod.fields.some((f) => f.key === k))
-  )
+  const rawHeaders = headers.map((h) => h.replace(/^\uFEFF/, '').trim());
+  const keys = rawHeaders.map((header) => {
+    const normalized = header.toLowerCase();
+    const matched = mod.fields.find(
+      (f) => f.key === header || f.label.trim().toLowerCase() === normalized,
+    );
+    return matched?.key ?? '';
+  });
+  if (new Set(keys).size !== keys.length || keys.some((k) => !k))
     throw new BadRequestException(
       'Use the downloaded template headers for this section.',
     );
@@ -304,33 +308,45 @@ export async function parseImport(
         );
       const tan = text.match(/\b[A-Z]{4}\d{5}[A-Z]\b/)?.[0] || '';
       const employerMatch = text.match(
-        /(?:name and address of the employer|employer name)[^\n]*\n+\s*([^\n]{3,120})/i,
+        /(?:name and address of the employer|employer name|employer)\s*[:-]?\s*([^\n]{3,120})/i,
       );
       const employerName = employerMatch ? employerMatch[1].trim() : '';
+      const stripSectionRefs = (snippet: string) =>
+        snippet
+          .replace(/\b(?:u\/s|sec(?:tion)?)\s*\d+(?:\([a-z0-9]+\))*/gi, ' ')
+          .replace(
+            /\b17\s*\(\s*\d+\s*\)|\b10\s*\([^)]+\)|\b16\s*\([^)]+\)|\b80[A-Z]+\b/gi,
+            ' ',
+          );
       const matchAmount = (pattern: RegExp) => {
         const match = text.match(pattern);
-        return match ? match[1].replace(/,/g, '') : '';
+        if (!match) return '';
+        const cleaned = stripSectionRefs(match[0]);
+        const nums = [...cleaned.matchAll(/([\d,]+(?:\.\d{1,2})?)/g)].map((m) =>
+          m[1].replace(/,/g, ''),
+        );
+        return nums.length ? nums[nums.length - 1] : '';
       };
       const gross = matchAmount(
-        /(?:salary\s+as\s+per\s+(?:provisions|section)\s*(?:contained\s+in\s+)?17\s*\(?1\)?)[^\d]{0,60}([\d,]+(?:\.\d{1,2})?)/i,
+        /(?:salary\s+as\s+per\s+(?:provisions|section)\s*(?:contained\s+in\s+)?(?:sec(?:tion)?\.?\s*)?17\s*\(?1\)?)[^\n]{0,120}/i,
       );
       const perquisites = matchAmount(
-        /(?:value\s+of\s+perquisites\s+(?:under\s+)?section\s*17\s*\(?2\)?)[^\d]{0,60}([\d,]+(?:\.\d{1,2})?)/i,
+        /(?:value\s+of\s+perquisites\s+(?:under\s+)?section\s*17\s*\(?2\)?)[^\n]{0,120}/i,
       );
       const profitsInLieu = matchAmount(
-        /(?:profits\s+in\s+lieu\s+of\s+salary\s+(?:under\s+)?section\s*17\s*\(?3\)?)[^\d]{0,60}([\d,]+(?:\.\d{1,2})?)/i,
+        /(?:profits\s+in\s+lieu\s+of\s+salary\s+(?:under\s+)?section\s*17\s*\(?3\)?)[^\n]{0,120}/i,
       );
       const hraExemption = matchAmount(
-        /(?:house\s+rent\s+allowance[^\d]{0,40}10\s*\(?13A\)?)[^\d]{0,40}([\d,]+(?:\.\d{1,2})?)/i,
+        /(?:house\s+rent\s+allowance[^\n]{0,80}10\s*\(?13A\)?)[^\n]{0,80}/i,
       );
       const ltaExemption = matchAmount(
-        /(?:travel\s+concession[^\d]{0,40}10\s*\(?5\)?)[^\d]{0,40}([\d,]+(?:\.\d{1,2})?)/i,
+        /(?:travel\s+concession[^\n]{0,80}10\s*\(?5\)?)[^\n]{0,80}/i,
       );
       const professionalTax = matchAmount(
-        /(?:tax\s+on\s+employment[^\d]{0,40}16\s*\(?iii\)?)[^\d]{0,40}([\d,]+(?:\.\d{1,2})?)/i,
+        /(?:tax\s+on\s+employment[^\n]{0,80}16\s*\(?iii\)?)[^\n]{0,80}/i,
       );
       const tds = matchAmount(
-        /(?:total\s*\(?rs\.?\)?\s*tax\s+deducted|total\s+tax\s+deducted\s+at\s+source)[^\d]{0,60}([\d,]+(?:\.\d{1,2})?)/i,
+        /(?:total\s*\(?rs\.?\)?\s*tax\s+deducted|total\s+tax\s+deducted\s+at\s+source)[^\n]{0,100}/i,
       );
       if (!gross || !tan)
         throw new BadRequestException(

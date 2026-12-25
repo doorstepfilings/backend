@@ -10,6 +10,38 @@ import {
 } from './itr-domain';
 import Decimal from 'decimal.js';
 
+const VERHOEFF_D = [
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
+  [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
+  [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
+  [4, 0, 1, 2, 3, 9, 5, 6, 7, 8],
+  [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
+  [6, 5, 9, 8, 7, 1, 0, 4, 3, 2],
+  [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
+  [8, 7, 6, 5, 9, 3, 2, 1, 0, 4],
+  [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+];
+const VERHOEFF_P = [
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
+  [5, 8, 0, 3, 7, 9, 6, 1, 4, 2],
+  [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
+  [9, 4, 5, 3, 1, 2, 6, 8, 7, 0],
+  [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
+  [2, 7, 9, 3, 8, 0, 6, 4, 1, 5],
+  [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
+];
+function isValidAadhaar(value: string): boolean {
+  if (!/^\d{12}$/.test(value)) return false;
+  let c = 0;
+  const digits = value.split('').reverse().map(Number);
+  for (let i = 0; i < digits.length; i++) {
+    c = VERHOEFF_D[c][VERHOEFF_P[i % 8][digits[i]]];
+  }
+  return c === 0;
+}
+
 export function validateDraft(draft: ItrDraft, complete = false): Issue[] {
   const issues: Issue[] = [];
   const add = (
@@ -137,8 +169,8 @@ export function validateDraft(draft: ItrDraft, complete = false): Issue[] {
           add(path, 'Enter a percentage from 0 to 100.');
         if (field.key === 'doneePin' && !/^[1-9]\d{5}$/.test(value))
           add(path, 'Enter a valid six-digit Indian PIN code.');
-        if (field.key === 'aadhaar' && !/^\d{12}$/.test(value))
-          add(path, 'Aadhaar must contain 12 digits.');
+        if (field.key === 'aadhaar' && !isValidAadhaar(value))
+          add(path, 'Enter a valid 12-digit Aadhaar number.');
         if (field.key === 'ifsc' && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(value))
           add(path, 'Enter a valid IFSC.');
       }
@@ -226,6 +258,13 @@ export function validateDraft(draft: ItrDraft, complete = false): Issue[] {
         'setup.legacyReviewed',
         'Review your original draft and confirm the migrated income and deduction details in Filing setup.',
       );
+    const sectionLabels: Record<string, string> = {
+      personal: 'Permanent information',
+      contact: 'Identification & contact details',
+      address: 'Address',
+      residency: 'Residential status',
+      eligibility: 'Additional particulars',
+    };
     for (const id of [
       'personal',
       'contact',
@@ -234,7 +273,7 @@ export function validateDraft(draft: ItrDraft, complete = false): Issue[] {
       'eligibility',
     ])
       if (!draft.records[id]?.length)
-        add(`records.${id}`, 'Complete this personal information section.');
+        add(`records.${id}`, `Complete ${sectionLabels[id]}.`);
     if (!draft.records.banks?.length)
       add('records.banks', 'Add at least one bank account.');
     const dob = draft.records.personal?.[0]?.dob;
@@ -249,6 +288,16 @@ export function validateDraft(draft: ItrDraft, complete = false): Issue[] {
         'Confirm the declaration before submitting for review.',
       );
     const eligibility = draft.records.eligibility?.[0] || {};
+    const eligibilityLabels: Record<string, string> = {
+      director: 'Answer whether you are a director in a company.',
+      unlisted: 'Answer whether you held unlisted equity shares.',
+      foreignAssets:
+        'Answer whether you have foreign assets or signing authority.',
+      deferredEsop: 'Answer whether you have deferred ESOP tax.',
+      tds194N: 'Answer whether TDS under section 194N applies.',
+      specialConditions:
+        'Answer whether other special filing conditions apply.',
+    };
     for (const key of [
       'director',
       'unlisted',
@@ -258,10 +307,7 @@ export function validateDraft(draft: ItrDraft, complete = false): Issue[] {
       'specialConditions',
     ])
       if (!['yes', 'no'].includes(eligibility[key]))
-        add(
-          `records.eligibility.0.${key}`,
-          'Answer each additional-particulars eligibility question.',
-        );
+        add(`records.eligibility.0.${key}`, eligibilityLabels[key]);
     draft.records.banks?.forEach((bank, i) => {
       if (
         (!bank.country || ['IN', '91', 'India'].includes(bank.country)) &&

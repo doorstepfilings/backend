@@ -136,7 +136,7 @@ export function calculateReturn(
       'official',
       'Official schedules are retained for review. Reconcile their amounts with the guided income records before relying on this calculation.',
     );
-  if (r.residency?.[0]?.status !== 'resident')
+  if (['nonresident', 'rnor'].includes(r.residency?.[0]?.status ?? ''))
     warn(
       'records.residency',
       'Nonresident / RNOR exemptions, treaty and foreign-source treatment require accountant review.',
@@ -615,6 +615,7 @@ export function calculateReturn(
     normalTax = positive(normalTax.minus(rebate).minus(marginal));
     const baseTax = normalTax.plus(specialTax);
     let surcharge = D();
+    let surchargeMarginal = D();
     if (taxableIncome.gt(5000000)) {
       const rate =
         taxableIncome.gt(50000000) && regime === 'old'
@@ -624,10 +625,53 @@ export function calculateReturn(
             : taxableIncome.gt(10000000)
               ? '.15'
               : '.10';
-      surcharge = baseTax.mul(rate);
-      warnings.add(
-        'Surcharge caps and marginal relief require accountant reconciliation at this income level.',
+      const rawSurcharge = baseTax.mul(rate);
+      const threshold =
+        taxableIncome.gt(50000000) && regime === 'old'
+          ? 50000000
+          : taxableIncome.gt(20000000)
+            ? 20000000
+            : taxableIncome.gt(10000000)
+              ? 10000000
+              : 5000000;
+      const prevRate =
+        threshold === 50000000
+          ? '.25'
+          : threshold === 20000000
+            ? '.15'
+            : threshold === 10000000
+              ? '.10'
+              : '0';
+      const specialAtThreshold = tax111
+        .plus(tax112)
+        .plus(tax112A)
+        .plus(vda.mul('.30'))
+        .plus(winnings.mul('.30'));
+      const normalAtThreshold = slab(
+        positive(
+          D(threshold)
+            .minus(positive(cg111))
+            .minus(positive(cg112A))
+            .minus(positive(cg112))
+            .minus(vda)
+            .minus(winnings),
+        ),
+        regime,
+        age,
+        resident,
       );
+      const taxAtThreshold = normalAtThreshold.plus(specialAtThreshold);
+      const cap = taxAtThreshold
+        .mul(D(1).plus(prevRate))
+        .plus(taxableIncome.minus(threshold));
+      const totalWithRaw = baseTax.plus(rawSurcharge);
+      if (totalWithRaw.gt(cap)) {
+        surchargeMarginal = totalWithRaw.minus(cap);
+        surcharge = positive(rawSurcharge.minus(surchargeMarginal));
+      } else {
+        surcharge = rawSurcharge;
+      }
+      marginal = marginal.plus(surchargeMarginal);
       if (form === 'ITR1') form = 'ITR2';
       if (form === 'ITR4') form = 'ITR3';
     }

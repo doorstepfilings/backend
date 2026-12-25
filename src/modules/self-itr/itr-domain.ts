@@ -75,7 +75,10 @@ const choice = (
   options: string[],
   required = false,
 ) => f(key, label, 'select', required, options);
-const yesno = (key: string, label: string) => choice(key, label, ['no', 'yes']);
+const yesno = (key: string, label: string): Field => ({
+  ...choice(key, label, ['no', 'yes']),
+  optionLabels: { no: 'No', yes: 'Yes' },
+});
 const defineModule = (
   id: string,
   tab: number,
@@ -102,7 +105,10 @@ export const MODULES: ItrModule[] = [
       f('lastName', 'Last name', 'text', true),
       f('fatherName', "Father's name", 'text', true),
       f('dob', 'Date of birth', 'date', true),
-      choice('gender', 'Gender', ['male', 'female', 'other']),
+      {
+        ...choice('gender', 'Gender', ['male', 'female', 'other']),
+        optionLabels: { male: 'Male', female: 'Female', other: 'Other' },
+      },
     ],
     true,
     'Video 03:48',
@@ -134,8 +140,68 @@ export const MODULES: ItrModule[] = [
       f('locality', 'Locality', 'text', true),
       f('city', 'Town / city', 'text', true),
       f('district', 'District'),
-      f('state', 'State', 'text', true),
-      f('country', 'Country', 'text', true),
+      choice(
+        'state',
+        'State',
+        [
+          'Andhra Pradesh',
+          'Arunachal Pradesh',
+          'Assam',
+          'Bihar',
+          'Chhattisgarh',
+          'Goa',
+          'Gujarat',
+          'Haryana',
+          'Himachal Pradesh',
+          'Jharkhand',
+          'Karnataka',
+          'Kerala',
+          'Madhya Pradesh',
+          'Maharashtra',
+          'Manipur',
+          'Meghalaya',
+          'Mizoram',
+          'Nagaland',
+          'Odisha',
+          'Punjab',
+          'Rajasthan',
+          'Sikkim',
+          'Tamil Nadu',
+          'Telangana',
+          'Tripura',
+          'Uttar Pradesh',
+          'Uttarakhand',
+          'West Bengal',
+          'Andaman and Nicobar Islands',
+          'Chandigarh',
+          'Dadra and Nagar Haveli and Daman and Diu',
+          'Delhi',
+          'Jammu and Kashmir',
+          'Ladakh',
+          'Lakshadweep',
+          'Puducherry',
+          'Outside India',
+        ],
+        true,
+      ),
+      {
+        ...choice(
+          'country',
+          'Country',
+          ['IN', 'US', 'GB', 'AE', 'SG', 'CA', 'AU', 'OTHER'],
+          true,
+        ),
+        optionLabels: {
+          IN: 'India (IN)',
+          US: 'United States (US)',
+          GB: 'United Kingdom (GB)',
+          AE: 'United Arab Emirates (AE)',
+          SG: 'Singapore (SG)',
+          CA: 'Canada (CA)',
+          AU: 'Australia (AU)',
+          OTHER: 'Other',
+        },
+      },
       f('pin', 'PIN / postal code', 'text', true),
       f('alternateAddress', 'Alternate address'),
     ],
@@ -148,12 +214,19 @@ export const MODULES: ItrModule[] = [
     'Residential status',
     'Residency depends on your stay in India and other statutory conditions.',
     [
-      choice(
-        'status',
-        'Residential status',
-        ['resident', 'rnor', 'nonresident'],
-        true,
-      ),
+      {
+        ...choice(
+          'status',
+          'Residential status',
+          ['resident', 'rnor', 'nonresident'],
+          true,
+        ),
+        optionLabels: {
+          resident: 'Resident (ROR)',
+          rnor: 'Resident but Not Ordinarily Resident (RNOR)',
+          nonresident: 'Non-Resident (NRI)',
+        },
+      },
       f('citizenship', 'Citizenship'),
       f('country', 'Country of residence'),
       f('taxId', 'Overseas tax identifier'),
@@ -170,22 +243,22 @@ export const MODULES: ItrModule[] = [
     'Add your bank account details. Entered accounts are not automatically government validated.',
     [
       f('bankName', 'Bank name', 'text', true),
-      f('ifsc', 'IFSC'),
+      f('ifsc', 'IFSC', 'text', true),
       f('accountNumber', 'Account number', 'text', true),
       {
         ...choice(
           'accountType',
-          'Account Type',
+          'Account type',
           ['savings', 'cash-credit', 'cgas', 'current', 'nonresident', 'other'],
           true,
         ),
         optionLabels: {
-          savings: 'SAVING',
-          'cash-credit': 'CASH CREDIT',
+          savings: 'Saving',
+          'cash-credit': 'Cash Credit',
           cgas: 'CGAS',
-          current: 'CURRENT',
-          nonresident: 'NON RESIDENT',
-          other: 'OTHER',
+          current: 'Current',
+          nonresident: 'Non Resident',
+          other: 'Other',
         },
       },
       { ...yesno('refund', 'Nominate for refund'), hidden: true },
@@ -207,14 +280,24 @@ export const MODULES: ItrModule[] = [
       yesno('deferredEsop', 'Deferred ESOP tax'),
       yesno('tds194N', 'TDS under section 194N'),
       yesno('specialConditions', 'Other special filing conditions'),
-      choice('employerCategory', 'Employer category', [
-        'private',
-        'central-government',
-        'state-government',
-        'psu',
-        'pensioner',
-        'not-applicable',
-      ]),
+      {
+        ...choice('employerCategory', 'Employer category', [
+          'private',
+          'central-government',
+          'state-government',
+          'psu',
+          'pensioner',
+          'not-applicable',
+        ]),
+        optionLabels: {
+          private: 'Private',
+          'central-government': 'Central Government',
+          'state-government': 'State Government',
+          psu: 'PSU',
+          pensioner: 'Pensioner',
+          'not-applicable': 'Not Applicable',
+        },
+      },
       f('representative', 'Representative name / capacity'),
       f('representativePan', 'Representative PAN'),
     ],
@@ -228,12 +311,24 @@ export const MODULES: ItrModule[] = [
     [
       f('name', 'Employer / pension payer', 'text', true),
       f('tan', 'Employer TAN', 'text', true),
-      choice('category', 'Employer category', [
-        'private',
-        'government',
-        'psu',
-        'pensioner',
-      ]),
+      {
+        ...choice('category', 'Employer category', [
+          'private',
+          'central-government',
+          'state-government',
+          'psu',
+          'pensioner',
+          'not-applicable',
+        ]),
+        optionLabels: {
+          private: 'Private',
+          'central-government': 'Central Government',
+          'state-government': 'State Government',
+          psu: 'PSU',
+          pensioner: 'Pensioner',
+          'not-applicable': 'Not Applicable',
+        },
+      },
       money('gross', 'Salary under section 17(1)'),
       money('perquisites', 'Perquisites under 17(2)'),
       money('profitsInLieu', 'Profits in lieu under 17(3)'),
@@ -261,7 +356,7 @@ export const MODULES: ItrModule[] = [
     'salaryExemptions',
     1,
     'Other salary exemptions',
-    'Itemize other exempt allowances for each employer. These replace that employer’s aggregate Other exempt allowances; keep HRA and LTA in Salary income.',
+    'Itemise other exempt allowances for each employer. These replace that employer’s aggregate Other exempt allowances; keep HRA and LTA in Salary income.',
     [
       f('employerTan', 'Employer TAN', 'text', true),
       f('name', 'Exempt allowance description', 'text', true),
@@ -372,28 +467,49 @@ export const MODULES: ItrModule[] = [
     'Gains from stocks, mutual funds, F&O & others',
     'Record investments by asset. Intraday and F&O business belong in Trading income.',
     [
-      choice(
-        'asset',
-        'Asset type',
-        [
-          'listed-equity',
-          'unlisted-equity',
-          'equity-fund',
-          'etf',
-          'other-fund',
-          'bond',
-          'land-building',
-          'gold',
-          'other',
-        ],
-        true,
-      ),
-      choice('investmentType', 'Investment category', [
-        'stocks',
-        'mutual-funds',
-        'etf-other-funds',
-        'other-assets',
-      ]),
+      {
+        ...choice(
+          'asset',
+          'Asset type',
+          [
+            'listed-equity',
+            'unlisted-equity',
+            'equity-fund',
+            'etf',
+            'other-fund',
+            'bond',
+            'land-building',
+            'gold',
+            'other',
+          ],
+          true,
+        ),
+        optionLabels: {
+          'listed-equity': 'Listed Equity',
+          'unlisted-equity': 'Unlisted Equity',
+          'equity-fund': 'Equity Mutual Fund',
+          etf: 'ETF',
+          'other-fund': 'Other Mutual Fund',
+          bond: 'Bond / Debenture',
+          'land-building': 'Land & Building',
+          gold: 'Gold',
+          other: 'Other',
+        },
+      },
+      {
+        ...choice('investmentType', 'Investment category', [
+          'stocks',
+          'mutual-funds',
+          'etf-other-funds',
+          'other-assets',
+        ]),
+        optionLabels: {
+          stocks: 'Stocks',
+          'mutual-funds': 'Mutual Funds',
+          'etf-other-funds': 'ETF / Other Funds',
+          'other-assets': 'Other Assets',
+        },
+      },
       f('broker', 'Broker / statement source'),
       f('name', 'Security / asset name', 'text', true),
       yesno('sttPaid', 'Securities transaction tax paid'),
@@ -498,13 +614,22 @@ export const MODULES: ItrModule[] = [
       choice('source', 'Source', ['domestic', 'foreign'], true),
       money('amount', 'Dividend'),
       money('tds', 'Tax deducted'),
-      choice('period', 'Receipt period', [
-        'up-to-june-15',
-        'june16-sept15',
-        'sept16-dec15',
-        'dec16-march15',
-        'march16-31',
-      ]),
+      {
+        ...choice('period', 'Receipt period', [
+          'up-to-june-15',
+          'june16-sept15',
+          'sept16-dec15',
+          'dec16-march15',
+          'march16-31',
+        ]),
+        optionLabels: {
+          'up-to-june-15': 'Up to Jun 15',
+          'june16-sept15': 'Jun 16 – Sep 15',
+          'sept16-dec15': 'Sep 16 – Dec 15',
+          'dec16-march15': 'Dec 16 – Mar 15',
+          'march16-31': 'Mar 16 – Mar 31',
+        },
+      },
       f('country', 'Country'),
     ],
     false,
@@ -565,7 +690,18 @@ export const MODULES: ItrModule[] = [
     'Keep speculative and non-speculative business separate.',
     [
       f('name', 'Broker / business', 'text', true),
-      choice('type', 'Trading activity', ['intraday', 'futures-options'], true),
+      {
+        ...choice(
+          'type',
+          'Trading activity',
+          ['intraday', 'futures-options'],
+          true,
+        ),
+        optionLabels: {
+          intraday: 'Intraday Equity',
+          'futures-options': 'Futures & Options',
+        },
+      },
       money('turnover', 'Turnover'),
       money('profit', 'Trading profit / loss', true),
       money('expenses', 'Eligible expenses'),
@@ -850,12 +986,12 @@ export const MODULES: ItrModule[] = [
           'fa-g': 'FA G · Other foreign income',
           fsi: 'FSI · Foreign income and tax paid',
           tr: 'TR · Prior-year relief refund review',
-          account: 'account (existing/legacy)',
-          equity: 'equity (existing/legacy)',
-          'immovable-property': 'immovable property (existing/legacy)',
-          'signing-authority': 'signing authority (existing/legacy)',
-          income: 'income (existing/legacy)',
-          'tax-relief': 'tax relief (existing/legacy)',
+          account: 'Foreign Bank Account (Legacy)',
+          equity: 'Foreign Equity (Legacy)',
+          'immovable-property': 'Foreign Immovable Property (Legacy)',
+          'signing-authority': 'Foreign Signing Authority (Legacy)',
+          income: 'Foreign Income (Legacy)',
+          'tax-relief': 'Foreign Tax Relief (Legacy)',
         },
       },
       f('country', 'Country', 'text', true),
@@ -1230,6 +1366,10 @@ export function fieldApplies(field: Field, entry: Entry): boolean {
   );
 }
 
+export function withResidencyDays(entry: Entry, days: string): Entry {
+  return { ...entry, daysIndia: days };
+}
+
 export const DEDUCTION_GROUPS = [
   {
     id: 'investments',
@@ -1547,6 +1687,14 @@ export function recommendForm(draft: ItrDraft): {
       ],
     };
   }
+  const scheduleLabels: Record<string, string> = {
+    foreign: 'Foreign Income',
+    foreignDisclosures: 'Foreign Disclosures',
+    losses: 'Carried Forward Losses',
+    trading: 'Trading / F&O',
+    vda: 'VDA',
+    deemedGains: 'Deemed Capital Gains',
+  };
   const complex = [
     'foreign',
     'foreignDisclosures',
@@ -1556,7 +1704,11 @@ export function recommendForm(draft: ItrDraft): {
     'deemedGains',
   ].filter(has);
   if (complex.length)
-    reasons.push('Additional schedules: ' + complex.join(', '));
+    reasons.push(
+      'Additional schedules: ' +
+        complex.map((id) => scheduleLabels[id] ?? id).join(', ') +
+        '.',
+    );
   if (
     r.salary?.some(
       (salary) => salary.has89A === 'yes' || Number(salary.income89A || 0) > 0,
@@ -1567,7 +1719,7 @@ export function recommendForm(draft: ItrDraft): {
     );
   if (r.gains?.some((gain) => gain.asset === 'unlisted-equity'))
     reasons.push('Unlisted equity requires detailed capital-gains schedules.');
-  if (r.residency?.[0]?.status !== 'resident')
+  if (r.residency?.[0]?.status && r.residency?.[0]?.status !== 'resident')
     reasons.push('Residency requires detailed schedules.');
   if (
     [
