@@ -49,22 +49,22 @@ export const SCHEMA_FILES: Record<
 > = {
   ITR1: {
     file: 'ITR-1_2026_Main_V1.1.json',
-    sha256: '6a0ef9f64065431879dcc724869d8455a640bcf11279d1818eb19f11448ce763',
+    sha256: 'ee0729b982386837074e60523feb73d8d668ccb85a90bc3916e8e16a8235e732',
     url: 'https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-06/ITR-1_2026_Main_V1.1.json',
   },
   ITR2: {
     file: 'ITR-2_2026_Main_V1.2.json',
-    sha256: '4e34389cb1cb1a0d9261fc6db8594d9bdfaf761f13d4af6b84c1862510e2aeeb',
+    sha256: 'b35f9052616a1b00d8d9810ebe08b4efbbb2d02e45bb78f77146cbcf0ce9a1cf',
     url: 'https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-08/ITR-2_2026_Main_V1.2.json',
   },
   ITR3: {
     file: 'ITR-3_2026_Main_V1.1.json',
-    sha256: '66f4bd705e0e0788fdacb37eb297ace56749d791b84f2f170f4da84236c25e8b',
+    sha256: 'a1bd1a4020db0faff2ad1af738fd2ea599790e7c3b265fc4f5d979e280f0b8ae',
     url: 'https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/ITR-3_2026_Main_V1.1.json',
   },
   ITR4: {
     file: 'ITR-4_2026_Main_V1.1.json',
-    sha256: '5e9af50083ad92faa684a02ae51693189b43df16b92c1da5a184026fc5cdc2ac',
+    sha256: 'e4f640764e3c523bdf391c1f5a07adebcf02e033ec8b209240b6f75fb612cf87',
     url: 'https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-07/ITR-4_2026_Main_V1.1.json',
   },
 };
@@ -149,10 +149,15 @@ export function officialSchema(form: ItrForm) {
       join(process.cwd(), 'src', 'modules', 'self-itr', 'schemas', source.file),
     ].find((candidate) => existsSync(candidate)) ??
     join(__dirname, 'schemas', source.file);
-  const bytes = readFileSync(schemaPath);
-  if (createHash('sha256').update(bytes).digest('hex') !== source.sha256)
+  const normalizedText = readFileSync(schemaPath, 'utf8').replace(
+    /\r\n/g,
+    '\n',
+  );
+  if (
+    createHash('sha256').update(normalizedText).digest('hex') !== source.sha256
+  )
     throw new Error('Official schema integrity check failed.');
-  const schema = JSON.parse(bytes.toString('utf8')) as SchemaNode;
+  const schema = JSON.parse(normalizedText) as SchemaNode;
   const resolve = (node: SchemaNode, depth = 0): SchemaNode => {
     if (depth > 35) throw new Error('Schema reference depth exceeded.');
     if (node.$ref) {
