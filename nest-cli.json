@@ -6,7 +6,8 @@
     "deleteOutDir": true,
     "builder": "swc",
     "assets": [
-      "**/*.hbs"
+      "**/*.hbs",
+      "**/schemas/*.json"
     ],
     "watchAssets": false
   }

@@ -8,58 +8,55 @@ import { NotificationService } from './notification.service';
 import { AppEnvironment } from '../../config/environment';
 
 const getTemplatesDir = () => {
-    const paths = [
-        join(__dirname, 'templates'),
-        join(__dirname, '..', 'templates'),
-        join(__dirname, '..', '..', 'modules', 'communication', 'templates'),
-        join(process.cwd(), 'src', 'modules', 'communication', 'templates'),
-        join(process.cwd(), 'dist', 'modules', 'communication', 'templates'),
-    ];
+  const paths = [
+    join(__dirname, 'templates'),
+    join(__dirname, '..', 'templates'),
+    join(__dirname, '..', '..', 'modules', 'communication', 'templates'),
+    join(process.cwd(), 'src', 'modules', 'communication', 'templates'),
+    join(process.cwd(), 'dist', 'modules', 'communication', 'templates'),
+  ];
 
-    for (const p of paths) {
-        if (existsSync(p)) return p;
-    }
-    return join(__dirname, 'templates');
+  for (const p of paths) {
+    if (existsSync(p)) return p;
+  }
+  return join(__dirname, 'templates');
 };
-
 
 @Global()
 @Module({
-    imports: [
-        ConfigModule,
-        MailerModule.forRootAsync({
-            inject: [ConfigService],
-            useFactory: (config: ConfigService) => {
-                const mailConfig = config.getOrThrow<AppEnvironment['mail']>('app.mail');
-                return {
-                    transport: {
-                        host: mailConfig.host,
-                        port: mailConfig.port,
-                        secure: mailConfig.encryption === 'ssl' || mailConfig.port === 465,
-                        auth: {
-                            user: mailConfig.user,
-                            pass: mailConfig.pass,
-                        },
-                        tls: {
-                            rejectUnauthorized: false,
-                        },
-                    },
-                    defaults: {
-                        from: `"${mailConfig.fromName}" <${mailConfig.from}>`,
-                    },
-
-                    template: {
-                        dir: getTemplatesDir(),
-                        adapter: new HandlebarsAdapter(),
-                        options: { strict: true },
-                    },
-
-                };
+  imports: [
+    ConfigModule,
+    MailerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const mailConfig =
+          config.getOrThrow<AppEnvironment['mail']>('app.mail');
+        return {
+          transport: {
+            host: mailConfig.host,
+            port: mailConfig.port,
+            secure: mailConfig.encryption === 'ssl' || mailConfig.port === 465,
+            auth: {
+              user: mailConfig.user,
+              pass: mailConfig.pass,
             },
-        }),
-    ],
+          },
+          defaults: {
+            from: `"${mailConfig.fromName}" <${mailConfig.from}>`,
+          },
 
-    providers: [NotificationService],
-    exports: [NotificationService],
+          template: {
+            dir: getTemplatesDir(),
+            adapter: new HandlebarsAdapter(),
+            options: { strict: true },
+          },
+        };
+      },
+    }),
+  ],
+
+  providers: [NotificationService],
+  exports: [NotificationService],
 })
 export class CommunicationModule {}

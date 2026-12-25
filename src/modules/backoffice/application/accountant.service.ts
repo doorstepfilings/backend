@@ -1,3 +1,7 @@
+import type { Prisma } from '@prisma/client';
+import type { UserServiceSummaryRecord } from '../../identity/application/identity.mapper';
+import { withoutPassword } from '../../identity/application/identity.mapper';
+import { Logger } from '@nestjs/common';
 import {
   Injectable,
   NotFoundException,
@@ -7,7 +11,10 @@ import {
 import { PrismaService } from '../../../shared/services/prisma.service';
 import { toUserResource } from '../../identity/application/identity.mapper';
 import { toUserServiceResource } from '../../operations/application/operations.mapper';
-import { UserServicesService, UpdateApplicationStatusInput } from '../../operations/application/user-services.service';
+import {
+  UserServicesService,
+  UpdateApplicationStatusInput,
+} from '../../operations/application/user-services.service';
 import {
   getPaidPaymentStatusValues,
   HIDDEN_USER_SERVICE_STATUSES,
@@ -28,7 +35,7 @@ export class AccountantService {
   ) {}
 
   async getAssignedUsers(accountantId: number) {
-    const users = (await this.prisma.user.findMany({
+    const users = await this.prisma.user.findMany({
       where: {
         role: 'user',
         OR: [
@@ -47,19 +54,22 @@ export class AccountantService {
         accountant: true,
       },
       orderBy: { name: 'asc' },
-    })) as any[];
+    });
 
     if (users.length === 0) return [];
 
     // Fetch services for all these users in one query
     const userIds = users.map((u) => u.id);
     const allServices = await this.prisma.userService.findMany({
-      where: { userId: { in: userIds } },
+      where: {
+        userId: { in: userIds },
+        OR: [{ accountantId }, { user: { accountantId } }],
+      },
       include: { service: true },
     });
 
     // Group services by userId
-    const servicesMap = new Map<number, any[]>();
+    const servicesMap = new Map<number, UserServiceSummaryRecord[]>();
     allServices.forEach((s) => {
       if (!servicesMap.has(Number(s.userId))) {
         servicesMap.set(Number(s.userId), []);
@@ -68,13 +78,15 @@ export class AccountantService {
     });
 
     return users.map((user) => {
-      (user as any).services = servicesMap.get(user.id) || [];
-      return toUserResource(user);
+      return toUserResource({
+        ...user,
+        services: servicesMap.get(user.id) || [],
+      });
     });
   }
 
   async getUserById(accountantId: number, id: number) {
-    const user = (await this.prisma.user.findFirst({
+    const user = await this.prisma.user.findFirst({
       where: {
         id,
         role: 'user',
@@ -93,7 +105,7 @@ export class AccountantService {
         regionalManager: true,
         accountant: true,
       },
-    })) as any;
+    });
 
     if (!user) throw new NotFoundException('Client not found');
 
@@ -101,6 +113,7 @@ export class AccountantService {
     const services = await this.prisma.userService.findMany({
       where: {
         userId: id,
+        OR: [{ accountantId }, { user: { accountantId } }],
         paymentStatus: { in: getPaidPaymentStatusValues() },
         status: { notIn: [...HIDDEN_USER_SERVICE_STATUSES] },
       },
@@ -108,12 +121,11 @@ export class AccountantService {
       orderBy: { updatedAt: 'desc' },
     });
 
-    (user as any).services = services;
-    return toUserResource(user);
+    return toUserResource({ ...user, services });
   }
 
   async listRequests(accountantId: number, status?: string) {
-    const where: any = {
+    const where: Prisma.UserServiceWhereInput = {
       OR: [
         { accountantId },
         {
@@ -127,21 +139,19 @@ export class AccountantService {
       where.status = status;
     } else {
       where.status = {
-        notIn: [
-          ...HIDDEN_USER_SERVICE_STATUSES,
-        ],
+        notIn: [...HIDDEN_USER_SERVICE_STATUSES],
       };
       where.paymentStatus = { in: getPaidPaymentStatusValues() };
     }
 
-    const requests = (await this.prisma.userService.findMany({
+    const requests = await this.prisma.userService.findMany({
       where,
       include: {
         user: true,
         service: { include: { category: true } },
       },
       orderBy: { updatedAt: 'desc' },
-    })) as any[];
+    });
 
     await this.userServicesService.populateRequestDocuments(requests);
     await this.userServicesService.populateLatestPayments(requests);
@@ -150,7 +160,7 @@ export class AccountantService {
   }
 
   async showRequest(accountantId: number, id: number) {
-    const request = (await this.prisma.userService.findFirst({
+    const request = await this.prisma.userService.findFirst({
       where: {
         id,
         OR: [
@@ -166,7 +176,7 @@ export class AccountantService {
         user: true,
         service: { include: { category: true } },
       },
-    })) as any;
+    });
 
     if (!request) throw new NotFoundException('Service request not found');
     await this.userServicesService.populateRequestDocuments(request);
@@ -227,18 +237,25 @@ export class AccountantService {
 
   async listDocuments(accountantId: number, requestId: number) {
     await this.showRequest(accountantId, requestId); // Verification
-    return (await this.prisma.serviceRequestDocument.findMany({
+    const documents = await this.prisma.serviceRequestDocument.findMany({
       where: { userServiceId: requestId },
       include: { uploadedBy: true },
       orderBy: { createdAt: 'desc' },
-    })) as any[];
+    });
+    return documents.map((document) => ({
+      ...document,
+      fileSize: document.fileSize?.toString() ?? null,
+      uploadedBy: document.uploadedBy
+        ? withoutPassword(document.uploadedBy)
+        : null,
+    }));
   }
 
   async deleteDocument(accountantId: number, docId: number) {
-    const doc = (await this.prisma.serviceRequestDocument.findUnique({
+    const doc = await this.prisma.serviceRequestDocument.findUnique({
       where: { id: docId },
       include: { userService: { include: { user: true } }, uploadedBy: true },
-    })) as any;
+    });
 
     if (!doc) throw new NotFoundException('Document not found');
 
@@ -251,20 +268,18 @@ export class AccountantService {
     }
 
     if (doc.uploadedBy?.role === 'user') {
-      throw new BadRequestException('Accountants cannot delete client documents');
+      throw new BadRequestException(
+        'Accountants cannot delete client documents',
+      );
     }
 
     if (
       ['client', 'client_document'].includes(
         String(doc.documentType || '').toLowerCase(),
       ) &&
-      ['approved', 'verified'].includes(
-        String(doc.status || '').toLowerCase(),
-      )
+      ['approved', 'verified'].includes(String(doc.status || '').toLowerCase())
     ) {
-      throw new BadRequestException(
-        'Client-approved documents are read-only',
-      );
+      throw new BadRequestException('Client-approved documents are read-only');
     }
 
     await this.documentUploadService.deleteDocumentById(docId);
@@ -334,13 +349,9 @@ export class AccountantService {
     );
 
     if (finalAssetDoc) {
-      console.log(
-        '[AccountantService] Auto-approving request due to final asset upload:',
-        {
-          requestId,
-          docId: finalAssetDoc.id,
-          category: finalAssetDoc.documentCategory,
-        },
+      Logger.log(
+        { event: 'service_final_asset_received' },
+        'AccountantService',
       );
 
       const updatedRequest =
@@ -357,10 +368,10 @@ export class AccountantService {
             service: updatedRequest.service,
             certificateUrl: updatedRequest.certificate_url,
           })
-          .catch((err) =>
-            console.error(
-              '[AccountantService] Failed to send finalized notification:',
-              err,
+          .catch(() =>
+            Logger.error(
+              { event: 'service_finalization_notification_failed' },
+              'AccountantService',
             ),
           );
       }
@@ -380,7 +391,7 @@ export class AccountantService {
       throw new BadRequestException('Corrected document is required');
     }
 
-    const document = (await this.prisma.serviceRequestDocument.findFirst({
+    const document = await this.prisma.serviceRequestDocument.findFirst({
       where: {
         id: docId,
         userServiceId: requestId,
@@ -393,7 +404,7 @@ export class AccountantService {
           },
         },
       },
-    })) as any;
+    });
 
     if (!document) {
       throw new NotFoundException('Document not found');
@@ -490,7 +501,9 @@ export class AccountantService {
     }
 
     if (document.uploadedBy?.role === 'user') {
-      throw new BadRequestException('Accountants cannot delete client documents');
+      throw new BadRequestException(
+        'Accountants cannot delete client documents',
+      );
     }
 
     if (
@@ -501,9 +514,7 @@ export class AccountantService {
         String(document.status || '').toLowerCase(),
       )
     ) {
-      throw new BadRequestException(
-        'Client-approved documents are read-only',
-      );
+      throw new BadRequestException('Client-approved documents are read-only');
     }
 
     await this.documentUploadService.deleteDocumentById(docId);

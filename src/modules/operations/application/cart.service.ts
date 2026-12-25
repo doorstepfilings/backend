@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../shared/services/prisma.service';
 import { toUserServiceResource } from './operations.mapper';
@@ -37,13 +38,13 @@ export class CartService {
       throw new NotFoundException('User not found');
     }
 
-    let amount = service.price;
+    let amount: Prisma.Decimal | string | null = service.price;
     if (addToCartDto.pricing_plan && Array.isArray(service.pricingPlans)) {
       const plan = (service.pricingPlans as PricingPlan[]).find(
         (item) => item.name === addToCartDto.pricing_plan,
       );
       if (plan?.price !== undefined && plan.price !== null) {
-        amount = String(plan.price) as any;
+        amount = String(plan.price);
       }
     }
 
@@ -52,7 +53,7 @@ export class CartService {
         serviceId: service.id,
         status: 'in_cart',
         userId,
-        formData: addToCartDto.form_data as any,
+        formData: addToCartDto.form_data,
         amount,
       },
     });

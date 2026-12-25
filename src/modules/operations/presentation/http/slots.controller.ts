@@ -6,18 +6,18 @@ import { SlotsService } from '../../application/slots.service';
 @Controller('service/slot-availability')
 @UseGuards(JwtAuthGuard)
 export class SlotsController {
-    constructor(private readonly slotsService: SlotsService) {}
+  constructor(private readonly slotsService: SlotsService) {}
 
-    @Get()
-    async getAvailability(
-        @Query('service_id') serviceId: number,
-        @Query('date') date: string,
-    ) {
-        const availability = await this.slotsService.getAvailability(
-            Number(serviceId),
-            date,
-        );
+  @Get()
+  async getAvailability(
+    @Query('service_id') serviceId: number,
+    @Query('date') date: string,
+  ) {
+    const availability = await this.slotsService.getAvailability(
+      Number(serviceId),
+      date,
+    );
 
-        return successResponse(availability);
-    }
+    return successResponse(availability);
+  }
 }

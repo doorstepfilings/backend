@@ -68,7 +68,9 @@ export function normalizeLegacyUserServicePaymentStatus(
     return PAYMENT_STATUS.CREATED;
   }
 
-  if (getPaidPaymentStatusValues().includes(normalizedStatus as any)) {
+  if (
+    getPaidPaymentStatusValues().some((value) => value === normalizedStatus)
+  ) {
     return PAYMENT_STATUS.PAID;
   }
 

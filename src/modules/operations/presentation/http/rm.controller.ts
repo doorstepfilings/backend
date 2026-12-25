@@ -10,24 +10,24 @@ import { UserServicesService } from '../../application/user-services.service';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('rm')
 export class RMController {
-    constructor(private readonly userServicesService: UserServicesService) {}
+  constructor(private readonly userServicesService: UserServicesService) {}
 
-    @Get('service-requests')
-    async getServiceRequests(@CurrentAuthUser() authUser: { userId: number }) {
-        const services = await this.userServicesService.getRmServices(
-            authUser.userId,
-        );
-        return successResponse(services);
-    }
+  @Get('service-requests')
+  async getServiceRequests(@CurrentAuthUser() authUser: { userId: number }) {
+    const services = await this.userServicesService.getRmServices(
+      authUser.userId,
+    );
+    return successResponse(services);
+  }
 
-    @Post('assign-accountant')
-    async assignAccountant(
-        @Body() data: { userServiceId: number; accountantId: number },
-    ) {
-        const result = await this.userServicesService.assignAccountantToService(
-            data.userServiceId,
-            data.accountantId,
-        );
-        return successResponse(result);
-    }
+  @Post('assign-accountant')
+  async assignAccountant(
+    @Body() data: { userServiceId: number; accountantId: number },
+  ) {
+    const result = await this.userServicesService.assignAccountantToService(
+      data.userServiceId,
+      data.accountantId,
+    );
+    return successResponse(result);
+  }
 }

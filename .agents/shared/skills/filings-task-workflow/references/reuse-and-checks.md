@@ -1,0 +1,13 @@
+# Task evidence and reuse
+
+Read this reference for implementation intake/completion. Inspect the reusable-source index as a candidate map, then verify definitions and their consumers. The index's export regex is not a semantic duplicate detector.
+
+1. `npm run agents:task:start -- --session <id> --tags frontend,ui --files components/example.tsx --criteria "Accepted behavior"` starts/resumes a task and derives required checks. Use `--new` only for a separate objective. `--mode plan|review` selects read-only task intent. `--risk cosmetic` skips unrelated behavioral tests but UI still requires relevant browser evidence.
+2. `npm run agents:preflight -- --session <id> --static --files components/example.tsx` records current structure and applicable baseline checks. Do this before implementation. Preserve pre-existing failures separately.
+3. Inspect definitions/consumers; record `agents:reuse -- --session <id> --decision extend --candidate components/ui/dialog.tsx --reason "Existing dialog supports the required interaction"`. Use create only for justified distinct behavior; not-applicable is valid for non-product work with a concrete reason.
+4. Implement, verify, diagnose and fix accepted behavior. Use `agents:verify -- --session <id> --check typecheck --check tests --check lint --files <paths>`. Final verification does not reuse a baseline-only result.
+5. Actual browser/API/reference/build/Prisma observations can be recorded with `agents:evidence -- --session <id> --check browser --status passed --proof .agents/reports/qa/result.md --observed-command "Actual tool and scenario"`. This is an attested observation; use a real non-sensitive artifact. It cannot replace machine-run checks.
+6. Review actual feature impact, update affected architecture/skill facts, then run `agents:maintain -- --session <id> --reason "Verified architecture and skill changes" --files .agents/context/ARCHITECTURE.md`. The command regenerates the feature index; sync peers only within approved scope. Run required final guidance/tooling checks after these updates.
+7. Complete with `agents:task:complete -- --session <id> --criteria-verified`. For approved fullstack API scope, both tasks use matching `--work-id` and `--with-sibling`; each peer's evidence must be current. Never complete from only one passing command.
+
+Unrelated existing failures require a current failed result and a non-sensitive report explaining evidence and scope: `agents:baseline -- --check typecheck --reason "..." --proof .agents/reports/qa/baseline.md`, followed by explicit `--with-baseline-limitations` at completion. This labels the result, never waives an introduced defect or certifies production readiness.

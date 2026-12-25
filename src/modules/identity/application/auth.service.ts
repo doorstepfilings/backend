@@ -4,11 +4,18 @@ import {
   UnauthorizedException,
   BadRequestException,
   ConflictException,
+  Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { hash, compare } from 'bcryptjs';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomInt } from 'crypto';
+import {
+  createRegistrationProof,
+  readRegistrationProof,
+} from './registration-proof';
+import { AuthAttemptLimiter } from './auth-attempt-limiter';
+import type { AuthConfig } from '../../../config/auth.config';
 import { PrismaService } from '../../../shared/services/prisma.service';
 import { LoginDto } from '../presentation/http/dto/login.dto';
 import { RegisterDto } from '../presentation/http/dto/register.dto';
@@ -32,15 +39,17 @@ type OauthLoginInput = {
 
 @Injectable()
 export class AuthService {
+  private readonly attempts = new AuthAttemptLimiter();
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
-  ) { }
+  ) {}
 
   async login(loginDto: LoginDto) {
     const email = loginDto.email.trim().toLowerCase();
+    this.attempts.check('password-login', email, 15, 10 * 60_000);
     const user = await this.prisma.user.findUnique({
       where: {
         email,
@@ -103,17 +112,28 @@ export class AuthService {
 
   async register(dto: RegisterDto) {
     const email = dto.email.trim().toLowerCase();
-    const verifiedOtp = await this.prisma.otpVerification.findFirst({
-      where: {
-        identifier: email,
-        verified: true,
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+    this.attempts.check('register', email, 10, 10 * 60_000);
+    const proof = readRegistrationProof(
+      dto.verification_token,
+      email,
+      this.configService.getOrThrow<AuthConfig>('auth').jwtSecret,
+    );
+    const verifiedOtp = proof
+      ? await this.prisma.otpVerification.findFirst({
+          where: {
+            id: proof.id,
+            identifier: email,
+            verified: true,
+            expiresAt: { gt: new Date() },
+          },
+        })
+      : null;
 
-    if (!verifiedOtp) {
+    if (
+      !verifiedOtp ||
+      !proof ||
+      verifiedOtp.expiresAt.getTime() !== proof.expiresAt.getTime()
+    ) {
       throw new BadRequestException(
         'Email not verified. Please verify with OTP first.',
       );
@@ -138,7 +158,7 @@ export class AuthService {
     }
 
     let regionalManagerId: number | null = null;
-    let referralCode = dto.referral_code ?? null;
+    const referralCode = dto.referral_code ?? null;
 
     // If direct rm_id is provided (usually from admin/RM creation)
     if (dto.rm_id) {
@@ -178,16 +198,30 @@ export class AuthService {
     }
 
     const password = await hash(dto.password, 10);
-    const user = await this.prisma.user.create({
-      data: {
-        name: dto.name,
-        email,
-        mobileNumber: dto.mobile_number,
-        password,
-        referralCode,
-        role: dto.role || 'user',
-        rmId: regionalManagerId,
-      },
+    const user = await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.otpVerification.deleteMany({
+        where: {
+          id: verifiedOtp.id,
+          identifier: email,
+          verified: true,
+          expiresAt: { gt: new Date() },
+        },
+      });
+      if (consumed.count !== 1)
+        throw new BadRequestException(
+          'Email verification expired. Verify again.',
+        );
+      return tx.user.create({
+        data: {
+          name: dto.name,
+          email,
+          mobileNumber: dto.mobile_number,
+          password,
+          referralCode,
+          role: 'user',
+          rmId: regionalManagerId,
+        },
+      });
     });
     const token = await this.issueJwtForUser(user);
 
@@ -202,24 +236,29 @@ export class AuthService {
 
   async sendOtp(identifier: string): Promise<void> {
     const normalizedIdentifier = normalizeIdentifier(identifier);
+    this.attempts.check('send-otp', normalizedIdentifier, 3, 10 * 60_000);
 
     if (normalizedIdentifier.includes('@')) {
       const existingUser = await this.prisma.user.findUnique({
         where: { email: normalizedIdentifier },
       });
       if (existingUser) {
-        throw new ConflictException('This email address is already registered.');
+        throw new ConflictException(
+          'This email address is already registered.',
+        );
       }
     } else {
       const existingUser = await this.prisma.user.findFirst({
         where: { mobileNumber: normalizedIdentifier },
       });
       if (existingUser) {
-        throw new ConflictException('This mobile number is already registered.');
+        throw new ConflictException(
+          'This mobile number is already registered.',
+        );
       }
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
 
     await this.prisma.otpVerification.create({
@@ -246,25 +285,47 @@ export class AuthService {
 
   async verifyOtp(identifier: string, otp: string) {
     const normalizedIdentifier = normalizeIdentifier(identifier);
+    this.attempts.check('verify-otp', normalizedIdentifier, 8, 10 * 60_000);
+    if (normalizedIdentifier.startsWith('reset:'))
+      throw new BadRequestException('Invalid or expired OTP');
     const record = await this.prisma.otpVerification.findFirst({
-      where: { identifier: normalizedIdentifier, otp, verified: false },
-      orderBy: { createdAt: 'desc' },
+      where: { identifier: normalizedIdentifier },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
 
-    if (!record || record.expiresAt < new Date()) {
+    if (
+      !record ||
+      record.verified ||
+      record.otp !== otp ||
+      record.expiresAt <= new Date()
+    ) {
       throw new BadRequestException('Invalid or expired OTP');
     }
 
-    await this.prisma.otpVerification.update({
-      where: { id: record.id },
+    const consumed = await this.prisma.otpVerification.updateMany({
+      where: { id: record.id, verified: false, expiresAt: { gt: new Date() } },
       data: { verified: true },
     });
-
-    return { success: true };
+    if (consumed.count !== 1)
+      throw new BadRequestException('Invalid or expired OTP');
+    return {
+      success: true,
+      ...(normalizedIdentifier.includes('@')
+        ? {
+            verification_token: createRegistrationProof(
+              record.id,
+              normalizedIdentifier,
+              record.expiresAt,
+              this.configService.getOrThrow<AuthConfig>('auth').jwtSecret,
+            ),
+          }
+        : {}),
+    };
   }
 
   async forgotPassword(email: string) {
     const normalizedEmail = email.trim().toLowerCase();
+    this.attempts.check('forgot-password', normalizedEmail, 3, 10 * 60_000);
 
     try {
       const user = await this.prisma.user.findUnique({
@@ -311,13 +372,17 @@ export class AuthService {
         reset_url: resetUrl,
       });
     } catch (error) {
-      console.error(`[ForgotPassword Error] for ${normalizedEmail}:`, error);
+      Logger.error(
+        { event: 'password_reset_notification_failed' },
+        'AuthService',
+      );
       throw error;
     }
   }
 
   async resetPassword(email: string, token: string, password: string) {
     const normalizedEmail = email.trim().toLowerCase();
+    this.attempts.check('reset-password', normalizedEmail, 8, 10 * 60_000);
     const record = await this.prisma.otpVerification.findFirst({
       where: {
         identifier: `reset:${normalizedEmail}`,
@@ -342,20 +407,33 @@ export class AuthService {
     }
 
     const hashedPassword = await hash(password, 10);
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { password: hashedPassword },
-    });
-
-    await this.prisma.otpVerification.update({
-      where: { id: record.id },
-      data: { verified: true },
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.otpVerification.updateMany({
+        where: {
+          id: record.id,
+          verified: false,
+          expiresAt: { gt: new Date() },
+        },
+        data: { verified: true },
+      });
+      if (consumed.count !== 1)
+        throw new BadRequestException('Invalid or expired reset token');
+      await tx.user.update({
+        where: { id: user.id },
+        data: { password: hashedPassword },
+      });
     });
 
     return { message: 'Password reset successfully' };
   }
 
   async sendLoginOtp(mobileNumber: string): Promise<void> {
+    this.attempts.check(
+      'send-login-otp',
+      normalizeMobileIdentifier(mobileNumber),
+      3,
+      10 * 60_000,
+    );
     const user = await this.findUserByMobile(mobileNumber);
 
     if (!user) {
@@ -365,7 +443,7 @@ export class AuthService {
     }
 
     const normalizedMobile = normalizeMobileIdentifier(mobileNumber);
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await this.prisma.otpVerification.create({
@@ -377,7 +455,7 @@ export class AuthService {
     });
 
     const formattedPhone = formatPhoneNumber(mobileNumber);
-    this.notificationService.sendSms(
+    await this.notificationService.sendSms(
       formattedPhone,
       `Your K P Chaudhary & Co. login code is: ${otp}. This code expires in 10 minutes.`,
     );
@@ -498,7 +576,10 @@ export class AuthService {
   private devOnlyPayload<T extends Record<string, unknown>>(data: T) {
     const appEnvironment = this.configService.getOrThrow<AppEnvironment>('app');
 
-    return (appEnvironment.nodeEnv === 'development' || appEnvironment.nodeEnv === 'test') ? data : {};
+    return appEnvironment.nodeEnv === 'development' ||
+      appEnvironment.nodeEnv === 'test'
+      ? data
+      : {};
   }
 }
 

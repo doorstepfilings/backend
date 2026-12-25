@@ -12,33 +12,39 @@ import { CommunicationModule } from './modules/communication/communication.modul
 import { CustomerModule } from './modules/customer/customer.module';
 import { SharedModule } from './shared/shared.module';
 import { MediaModule } from './modules/media/media.module';
+import { SelfItrModule } from './modules/self-itr/self-itr.module';
+import { McpAccessModule } from './modules/mcp-access/mcp-access.module';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
+import { ObserveModule, buildObserveOptions } from './config/observe.config';
 
 @Module({
-    imports: [
-        ConfigModule.forRoot({
-            isGlobal: true,
-            cache: true,
-            expandVariables: true,
-            load: [appEnvironment, authConfig],
-            validate: validateEnvironment,
-        }),
-        ServeStaticModule.forRoot({
-            rootPath: join(__dirname, '..', 'public'),
-            serveRoot: '/', // serve files starting from root or you can customize it
-        }),
-        HealthModule,
-        IdentityModule,
-        // Register authenticated service routes before the public slug route.
-        OperationsModule,
-        CatalogModule,
-        CustomerModule,
-        CommunicationModule,
-        BackofficeModule,
-        SharedModule,
-        MediaModule,
-    ],
-    providers: [],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      cache: true,
+      expandVariables: true,
+      load: [appEnvironment, authConfig],
+      validate: validateEnvironment,
+    }),
+    ServeStaticModule.forRoot({
+      rootPath: join(__dirname, '..', 'public'),
+      serveRoot: '/', // serve files starting from root or you can customize it
+    }),
+    ObserveModule.forRoot(buildObserveOptions()),
+    HealthModule,
+    IdentityModule,
+    // Register authenticated service routes before the public slug route.
+    OperationsModule,
+    CatalogModule,
+    CustomerModule,
+    CommunicationModule,
+    BackofficeModule,
+    SharedModule,
+    MediaModule,
+    SelfItrModule,
+    McpAccessModule,
+  ],
+  providers: [],
 })
 export class AppModule {}

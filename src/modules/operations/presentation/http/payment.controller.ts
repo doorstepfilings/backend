@@ -11,13 +11,16 @@ import {
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../../../identity/infrastructure/auth/jwt-auth.guard';
 import { CurrentAuthUser } from '../../../identity/presentation/http/current-auth-user.decorator';
-import {
-  PaymentService,
-  type VerifyPaymentPayload,
-} from '../../application/payment.service';
+import { PaymentService } from '../../application/payment.service';
 import { successResponse } from '../../../../shared/http/api-response';
 import { Roles } from '../../../identity/infrastructure/auth/roles.decorator';
 import { RolesGuard } from '../../../identity/infrastructure/auth/roles.guard';
+import {
+  CreatePaymentOrderDto,
+  VerifyPaymentDto,
+  FailPaymentDto,
+  PaymentReasonDto,
+} from './dto/payment.dto';
 
 @Controller('payments')
 @UseGuards(JwtAuthGuard)
@@ -27,11 +30,11 @@ export class PaymentController {
   @Post('razorpay/create-order')
   async createOrder(
     @CurrentAuthUser() user: { userId: number },
-    @Body('user_service_id') userServiceId: number,
+    @Body() body: CreatePaymentOrderDto,
   ) {
     const order = await this.paymentService.createOrder(
       user.userId,
-      userServiceId,
+      body.user_service_id,
     );
     return successResponse(order);
   }
@@ -39,11 +42,11 @@ export class PaymentController {
   @Post('razorpay/order-single')
   async createLegacySingleOrder(
     @CurrentAuthUser() user: { userId: number },
-    @Body('user_service_id') userServiceId: number,
+    @Body() body: CreatePaymentOrderDto,
   ) {
     const order = await this.paymentService.createOrder(
       user.userId,
-      userServiceId,
+      body.user_service_id,
     );
     return successResponse(order);
   }
@@ -63,7 +66,7 @@ export class PaymentController {
   @Post('razorpay/verify')
   async verifyPayment(
     @CurrentAuthUser() user: { userId: number },
-    @Body() payload: VerifyPaymentPayload,
+    @Body() payload: VerifyPaymentDto,
   ) {
     const result = await this.paymentService.verifyPayment(
       user.userId,
@@ -75,13 +78,12 @@ export class PaymentController {
   @Post('razorpay/fail')
   async failPayment(
     @CurrentAuthUser() user: { userId: number },
-    @Body('payment_id') paymentId: number,
-    @Body('reason') reason?: string,
+    @Body() body: FailPaymentDto,
   ) {
     const result = await this.paymentService.failPayment(
       user.userId,
-      paymentId,
-      reason,
+      body.payment_id,
+      body.reason,
     );
     return successResponse(result);
   }
@@ -95,10 +97,9 @@ export class PaymentController {
   @Roles('super_admin', 'admin')
   async processRefund(
     @Param('id', ParseIntPipe) id: number,
-    @Body('reason') reason?: string,
+    @Body() body: PaymentReasonDto,
   ) {
-    const result = await this.paymentService.processRefund(id, reason);
-    return successResponse(result, 'Refund processed successfully');
+    return this.paymentService.processRefund(id, body.reason);
   }
 
   @Get('my-orders/:id/invoice')

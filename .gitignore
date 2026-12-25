@@ -5,3 +5,7 @@ dist/
 .DS_Store
 /generated/prisma
 /public/storage/*
+/var/private/
+
+# Per-session agent task records and local verification evidence
+/.agents/local/

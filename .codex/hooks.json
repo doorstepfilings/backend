@@ -1,0 +1,70 @@
+{
+  "description": "Filings project guidance; review and trust through /hooks. No credentials, network calls or automatic tests.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const f=require('node:fs'),p=require('node:path');let d=process.cwd();while(!f.existsSync(p.join(d,'.agents/project.json'))){const n=p.dirname(d);if(n===d)throw Error('Filings project not found');d=n;}import(require('node:url').pathToFileURL(p.join(d,'scripts/agents/hook.mjs')).href);\"",
+            "timeout": 8,
+            "additionalContextLimit": 1200,
+            "statusMessage": "Filings SessionStart guidance"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const f=require('node:fs'),p=require('node:path');let d=process.cwd();while(!f.existsSync(p.join(d,'.agents/project.json'))){const n=p.dirname(d);if(n===d)throw Error('Filings project not found');d=n;}import(require('node:url').pathToFileURL(p.join(d,'scripts/agents/hook.mjs')).href);\"",
+            "timeout": 8,
+            "additionalContextLimit": 1200,
+            "statusMessage": "Filings UserPromptSubmit guidance"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const f=require('node:fs'),p=require('node:path');let d=process.cwd();while(!f.existsSync(p.join(d,'.agents/project.json'))){const n=p.dirname(d);if(n===d)throw Error('Filings project not found');d=n;}import(require('node:url').pathToFileURL(p.join(d,'scripts/agents/hook.mjs')).href);\"",
+            "timeout": 8,
+            "additionalContextLimit": 1200,
+            "statusMessage": "Filings PreToolUse guidance"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const f=require('node:fs'),p=require('node:path');let d=process.cwd();while(!f.existsSync(p.join(d,'.agents/project.json'))){const n=p.dirname(d);if(n===d)throw Error('Filings project not found');d=n;}import(require('node:url').pathToFileURL(p.join(d,'scripts/agents/hook.mjs')).href);\"",
+            "timeout": 8,
+            "additionalContextLimit": 1200,
+            "statusMessage": "Filings PostToolUse guidance"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const f=require('node:fs'),p=require('node:path');let d=process.cwd();while(!f.existsSync(p.join(d,'.agents/project.json'))){const n=p.dirname(d);if(n===d)throw Error('Filings project not found');d=n;}import(require('node:url').pathToFileURL(p.join(d,'scripts/agents/hook.mjs')).href);\"",
+            "timeout": 8,
+            "additionalContextLimit": 1200,
+            "statusMessage": "Filings Stop guidance"
+          }
+        ]
+      }
+    ]
+  }
+}

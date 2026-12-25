@@ -52,6 +52,7 @@ describe('AdminService RM ID generation', () => {
       city: 'Mumbai',
       email: 'rm@example.com',
       name: 'Relationship Manager',
+      password: 'StrongPassword123!',
       pincode: '400001',
       role: 'regional_manager',
       state: 'Maharashtra',
@@ -65,6 +66,17 @@ describe('AdminService RM ID generation', () => {
         state: 'Maharashtra',
       }),
     });
+  });
+
+  it('rejects a new user without a strong password', async () => {
+    await expect(
+      service.storeUser({
+        email: 'new@example.com',
+        name: 'New User',
+        role: 'user',
+      }),
+    ).rejects.toThrow();
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
   });
 
   it('uses existing user location when promoting a user to relationship manager', async () => {
@@ -138,5 +150,22 @@ describe('AdminService RM ID generation', () => {
       file,
       'Client (Krishna): Please correct this\n\nAdmin (Super Admin): Corrected as requested',
     );
+  });
+
+  it('omits password hashes from nested backoffice users', async () => {
+    prismaMock.user.findMany.mockResolvedValue([{
+      id: 1,
+      name: 'Synthetic customer',
+      password: 'synthetic-customer-hash',
+      regionalManager: { id: 2, name: 'Synthetic manager', password: 'synthetic-manager-hash' },
+      accountant: { id: 3, name: 'Synthetic accountant', password: 'synthetic-accountant-hash' },
+    }]);
+
+    await expect(service.getUsers()).resolves.toEqual([{
+      id: 1,
+      name: 'Synthetic customer',
+      regionalManager: { id: 2, name: 'Synthetic manager' },
+      accountant: { id: 3, name: 'Synthetic accountant' },
+    }]);
   });
 });

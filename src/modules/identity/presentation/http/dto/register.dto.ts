@@ -1,37 +1,32 @@
-import {
-    IsEmail,
-    IsNotEmpty,
-    IsOptional,
-    IsString,
-} from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { IsStrongPassword } from '../../../../../shared/validators/password.validator';
 
 export class RegisterDto {
-    @IsNotEmpty()
-    @IsString()
-    name!: string;
+  @IsNotEmpty()
+  @IsString()
+  name!: string;
 
-    @IsEmail()
-    @IsNotEmpty()
-    email!: string;
+  @IsEmail()
+  @IsNotEmpty()
+  email!: string;
 
-    @IsNotEmpty()
-    @IsString()
-    mobile_number!: string;
+  @IsString()
+  @IsNotEmpty()
+  verification_token!: string;
 
-    @IsNotEmpty()
-    @IsStrongPassword()
-    password!: string;
+  @IsNotEmpty()
+  @IsString()
+  mobile_number!: string;
 
-    @IsOptional()
-    @IsString()
-    referral_code?: string;
+  @IsNotEmpty()
+  @IsStrongPassword()
+  password!: string;
 
-    @IsOptional()
-    @IsString()
-    rm_id?: string;
+  @IsOptional()
+  @IsString()
+  referral_code?: string;
 
-    @IsString()
-    @IsOptional()
-    role?: string;
+  @IsOptional()
+  @IsString()
+  rm_id?: string;
 }

@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "files": {
+    ".agents/rules/00-shared.md": "b263cef2859f9b7f5891bc91707119869d424be7f2407ece07a8a9684571eac8",
+    ".agents/rules/15-reuse-workflow.md": "4330f4f437c51561fbd4701d103aadd7733773da6e7a7d1930f7a19fdfb522f3",
+    ".agents/rules/20-frontend.md": "ba28a805daf9b937a467480476642da48fb53032235f643b970edbd1d44291b0",
+    ".agents/rules/30-backend.md": "a82aa3f60099b739c2f9cffbb966625f1212658b1f2d5f534598bcc8a969a58f",
+    ".agents/rules/40-security-contract.md": "7514780997d12d731fdfe9f17c846b39223dcdae43ea89a649b18472aa034254",
+    ".agents/rules/45-money-imports.md": "47ead00477027d5ea43c9f70fa9a99c01699c78a94bfecb2d36fd4d1de462a79",
+    ".agents/rules/50-verification.md": "055fd76cd20e098b338ba1ed11799418aedeacca06fc619ebac489a755c1c069",
+    ".agents/skills/filings-bug-fix/SKILL.md": "0de69367b975467367f426061dff9c0d7d90b1e4d4c144da899ed26fa7e519e6",
+    ".agents/skills/filings-design-quality/SKILL.md": "a2075989cfa256a925d607a1c85eb4553e2c762025b18154c52a846cd31c8633",
+    ".agents/skills/filings-feature-contract/SKILL.md": "5065afd503e42b140b9ca3b21b5e2023ccabc6b1e9cdef0b59003bc8df616842",
+    ".agents/skills/filings-maintain-guidance/SKILL.md": "4e7f887473e52773665742ed22fb9c1824056ed2f7acbb3c9cf8e13f3d9d40c8",
+    ".agents/skills/filings-qa-review/SKILL.md": "3d756f5aa2debf58224fa4e936e7558ae11766bd7039f61e59ee3d68bdf59189",
+    ".agents/skills/filings-task-workflow/references/research-tools.md": "431651cb1eaaa665feffbd586fc24598527e2872f3a2fcf5d1221a3343f1c0cc",
+    ".agents/skills/filings-task-workflow/references/reuse-and-checks.md": "38be5d43535c0b0e4fff4584cb1a5b2b54e3dd7754ac8504add2ca7955b2bc2f",
+    ".agents/skills/filings-task-workflow/SKILL.md": "28dcb880f16b58ba010aa31756a98fcda5ea0058de665dcb7cd5e35aa0687bc8",
+    ".codex/agents/filings-coordinator.toml": "c3ec3c252bee0ecc5a9512356675c4767f3631b0a68475d6d978a89fc3a9696e",
+    ".codex/agents/filings-frontend.toml": "6bf77aa5a65a6751b40b22cdc7c15424b559d21a568ca07e699961f0b1218613",
+    ".codex/agents/filings-backend.toml": "eb80b65d48ca36c8708726628bdcb4a07a3fd92c54d530f2b6ce0348d340c3fc",
+    ".codex/agents/filings-design-reviewer.toml": "a64b7222af66419c7492c040d14665693b0529925fdc22e8769db5168d989bbd",
+    ".codex/agents/filings-qa.toml": "9ad29ac492eb9ae6dafa6875bb2ee3dd7f56a3c979a7cc480b2ee17eb98c4864",
+    ".codex/agents/filings-security-reviewer.toml": "1224fac0621f2e505619c62b7c2d8a2741436f3f43db9ebe32ea9c038ab00883",
+    ".codex/agents/filings-guidance-maintainer.toml": "f4e7197d6a64acb349d7e4cf83f69cdabe621a17faf4f3b08a7f077f602ab6bd",
+    ".codex/hooks.json": "83eccf9b7b9e9beb278158cd2eef73946d428abccd1b8ca49626e05cad86f931"
+  }
+}

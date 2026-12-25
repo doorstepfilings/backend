@@ -7,11 +7,11 @@ import { successResponse } from '../../../../shared/http/api-response';
 @Controller('user')
 @UseGuards(JwtAuthGuard)
 export class UserOrdersController {
-    constructor(private readonly paymentService: PaymentService) {}
+  constructor(private readonly paymentService: PaymentService) {}
 
-    @Get('orders')
-    async getMyOrders(@CurrentAuthUser() user: { userId: number }) {
-        const orders = await this.paymentService.myOrders(user.userId);
-        return successResponse(orders);
-    }
+  @Get('orders')
+  async getMyOrders(@CurrentAuthUser() user: { userId: number }) {
+    const orders = await this.paymentService.myOrders(user.userId);
+    return successResponse(orders);
+  }
 }

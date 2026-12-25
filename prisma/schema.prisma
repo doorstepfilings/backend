@@ -38,12 +38,47 @@ model User {
   assignedUserServices UserService[] @relation("AccountantToService")
   payments            Payment[]
   uploadedDocuments   ServiceRequestDocument[]
+  selfItrCases         SelfItrCase[] @relation("SelfItrOwner")
+  assignedSelfItrCases SelfItrCase[] @relation("SelfItrAccountant")
+  mcpStates           McpState[]
+  mcpChanges          McpChange[]
 
   @@index([role, createdAt], map: "users_role_created_at_idx")
   @@index([mobileNumber], map: "users_mobile_number_idx")
   @@index([rmId, role], map: "users_rm_id_role_idx")
   @@index([accountantId, role], map: "users_accountant_id_role_idx")
   @@map("users")
+}
+
+model McpState {
+  id        String   @id @db.VarChar(180)
+  kind      String   @db.VarChar(24)
+  ownerId   Int?
+  data      Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  owner     User?    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  @@index([kind, expiresAt])
+  @@index([ownerId, kind])
+}
+
+model McpChange {
+  id              String   @id @default(uuid()) @db.Uuid
+  ownerId         Int
+  grantId         String
+  kind            String   @db.VarChar(24)
+  resourceId      String
+  expectedVersion String
+  section         String?
+  patch           Json
+  revision        Int      @default(1)
+  prepared        Boolean  @default(false)
+  status          String   @default("pending") @db.VarChar(24)
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  owner           User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  @@index([ownerId, status, expiresAt])
 }
 
 model OtpVerification {
@@ -266,4 +301,156 @@ model MediaAsset {
   @@index([folder, createdAt], map: "media_assets_folder_created_at_idx")
   @@index([uploadedById, createdAt], map: "media_assets_uploaded_by_created_at_idx")
   @@map("media_assets")
+}
+
+// The official filing schema uses AY 2026–27 for income from FY 2025–26.
+// Public UI labels use the financial year; the assessment year stays internal.
+model SelfItrCase {
+  id                   String   @id @default(uuid()) @db.Uuid
+  ownerId              Int
+  accountantId         Int?
+  financialYear        String   @db.VarChar(20)
+  assessmentYear       String   @db.VarChar(20)
+  status               String   @default("draft") @db.VarChar(30)
+  version              Int      @default(1)
+  draft                Json
+  approvedVersion      Int?
+  authorizedVersion    Int?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  owner                User     @relation("SelfItrOwner", fields: [ownerId], references: [id])
+  accountant           User?    @relation("SelfItrAccountant", fields: [accountantId], references: [id])
+  revisions            SelfItrDraftVersion[]
+  documents            SelfItrDocument[]
+  computations         SelfItrComputation[]
+  decisions            SelfItrDecision[]
+  authorizations       SelfItrAuthorization[]
+  submissions          SelfItrSubmission[]
+  verificationEvents   SelfItrVerification[]
+  acknowledgements     SelfItrAcknowledgement[]
+  importBatches        SelfItrImport[]
+
+  @@index([ownerId, createdAt])
+  @@index([accountantId, status])
+  @@unique([ownerId, financialYear])
+}
+
+model SelfItrDraftVersion {
+  id        String   @id @default(uuid()) @db.Uuid
+  caseId    String   @db.Uuid
+  version   Int
+  snapshot  Json
+  createdAt DateTime @default(now())
+  case      SelfItrCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, version])
+}
+
+model SelfItrDocument {
+  id          String   @id @default(uuid()) @db.Uuid
+  caseId      String   @db.Uuid
+  objectKey   String   @unique @db.VarChar(255)
+  name        String   @db.VarChar(255)
+  mimeType    String   @db.VarChar(100)
+  size        Int
+  sha256      String   @db.VarChar(64)
+  suggestions Json?
+  category    String   @default("form16") @db.VarChar(40)
+  reviewedAt  DateTime?
+  createdAt   DateTime @default(now())
+  case        SelfItrCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+}
+
+model SelfItrImport {
+  id           String   @id @default(uuid()) @db.Uuid
+  caseId       String   @db.Uuid
+  draftVersion Int
+  name         String   @db.VarChar(255)
+  sha256       String   @db.VarChar(64)
+  parser       String   @db.VarChar(80)
+  payload      Json
+  warnings     Json
+  appliedAt    DateTime?
+  createdAt    DateTime @default(now())
+  case         SelfItrCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, sha256])
+}
+
+model SelfItrComputation {
+  id           String   @id @default(uuid()) @db.Uuid
+  caseId       String   @db.Uuid
+  draftVersion Int
+  rulesVersion String   @db.VarChar(40)
+  result       Json
+  createdAt    DateTime @default(now())
+  case         SelfItrCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, draftVersion])
+}
+
+model SelfItrDecision {
+  id           String   @id @default(uuid()) @db.Uuid
+  caseId       String   @db.Uuid
+  accountantId Int
+  draftVersion Int
+  decision     String   @db.VarChar(20)
+  message      String?  @db.Text
+  createdAt    DateTime @default(now())
+  case         SelfItrCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+}
+
+model SelfItrAuthorization {
+  id           String   @id @default(uuid()) @db.Uuid
+  caseId       String   @db.Uuid
+  draftVersion Int
+  authorizedAt DateTime @default(now())
+  revokedAt    DateTime?
+  case         SelfItrCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, draftVersion])
+}
+
+model SelfItrSubmission {
+  id             String   @id @default(uuid()) @db.Uuid
+  caseId         String   @db.Uuid
+  draftVersion   Int
+  idempotencyKey String   @unique @db.VarChar(100)
+  provider       String   @db.VarChar(100)
+  providerId     String?  @db.VarChar(191)
+  status         String   @db.VarChar(30)
+  error          String?  @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  case           SelfItrCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+}
+
+model SelfItrVerification {
+  id           String   @id @default(uuid()) @db.Uuid
+  caseId       String   @db.Uuid
+  submissionId String   @db.Uuid
+  status       String   @db.VarChar(30)
+  evidence     Json?
+  createdAt    DateTime @default(now())
+  case         SelfItrCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+}
+
+model SelfItrAcknowledgement {
+  id           String   @id @default(uuid()) @db.Uuid
+  caseId       String   @db.Uuid
+  submissionId String   @db.Uuid
+  objectKey    String   @unique @db.VarChar(255)
+  sha256       String   @db.VarChar(64)
+  createdAt    DateTime @default(now())
+  case         SelfItrCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
 }

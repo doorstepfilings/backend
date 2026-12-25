@@ -1,0 +1,1086 @@
+{
+  "version": 2,
+  "project": "backend",
+  "entries": [
+    {
+      "path": "src/app.module.ts",
+      "hash": "b4086138ed5d5c3aa1da414ad1c9d93a1c07bed2190cdb5ae9a3d5edb3431fa7",
+      "exports": [
+        "AppModule"
+      ]
+    },
+    {
+      "path": "src/config/auth.config.ts",
+      "hash": "43cd57a5f75142ddfeedca876051ff1c05681ddabe7dd22f80df4eb686a4976d",
+      "exports": [
+        "AuthConfig",
+        "authConfig"
+      ]
+    },
+    {
+      "path": "src/config/database-env.spec.ts",
+      "hash": "d80def6122922442d6d00b28140611f26c80236b248c581a6cdcdfe9db444173",
+      "exports": []
+    },
+    {
+      "path": "src/config/database-env.ts",
+      "hash": "fb55b4bcbc94e372840a60112bc778e94024b56558ae31207673dd44986fbc1e",
+      "exports": [
+        "DatabaseConnectionConfig",
+        "getPrimaryDatabaseConfig",
+        "getLegacyDatabaseConfig",
+        "buildPostgresConnectionUrl",
+        "getPrismaDatabaseUrl",
+        "describeDatabaseConnection",
+        "assertDifferentDatabases"
+      ]
+    },
+    {
+      "path": "src/config/environment.ts",
+      "hash": "14b502600d77803a2cc28e3f687989532372fe60ac60ce97c31d85ec632aeead",
+      "exports": [
+        "AppEnvironment",
+        "appEnvironment"
+      ]
+    },
+    {
+      "path": "src/config/environment.validation.ts",
+      "hash": "4fc5ce5e5ee8e585eaf97dbc29df52baf73313f2a0725e416bd531d8f7dedbb5",
+      "exports": [
+        "validateEnvironment"
+      ]
+    },
+    {
+      "path": "src/config/observe.config.spec.ts",
+      "hash": "19f7e21e0e112a9078ed2c76b48f3d3ab9e3bb09fa48c226fd70afb7c629195e",
+      "exports": []
+    },
+    {
+      "path": "src/config/observe.config.ts",
+      "hash": "af50f45f12f5787052cdba8af3744f37e806e156f275a0ecaa90b50ccc027d9f",
+      "exports": [
+        "isObserveEnabled",
+        "buildObserveOptions"
+      ]
+    },
+    {
+      "path": "src/database/seed-data/services.seed-data.ts",
+      "hash": "310c00523e9f26d20d1f7e6699319665d2b94cd3a76d8991423c9ab084b934b8",
+      "exports": []
+    },
+    {
+      "path": "src/database/seed.ts",
+      "hash": "1d676d4a6dedd2bdbb65bd9c6244e3f929a30f5ea3ef0ae49b544bd6bfd0dceb",
+      "exports": []
+    },
+    {
+      "path": "src/main.ts",
+      "hash": "e1e4e557c9d7f0c47088d5ff10d275cb349928d8a391eeb6189fc6de86048ccc",
+      "exports": []
+    },
+    {
+      "path": "src/modules/backoffice/application/accountant.service.ts",
+      "hash": "b558aab5b3cd3d9f414692a507d4acad6013ca5d0370ff14fd672916e12d3f12",
+      "exports": [
+        "AccountantService"
+      ]
+    },
+    {
+      "path": "src/modules/backoffice/application/admin.mapper.ts",
+      "hash": "8984cc7c695f268f8035da149dc9a4c355bf6fc5bd9e14f75be97ec94e95894f",
+      "exports": [
+        "NormalizedAdminCategoryInput",
+        "NormalizedAdminServiceInput",
+        "normalizeAdminCategoryInput",
+        "normalizeAdminServiceInput",
+        "toAdminCategoryResource",
+        "toAdminServiceResource"
+      ]
+    },
+    {
+      "path": "src/modules/backoffice/application/admin.service.spec.ts",
+      "hash": "45a31d4c52e117030db084f5ef15bd094aa904bc68332a2eda1a18a09665bf8f",
+      "exports": []
+    },
+    {
+      "path": "src/modules/backoffice/application/admin.service.ts",
+      "hash": "e215fef2c691e5b798b04924a0e68f9be141564695cc516515b848f600d03f47",
+      "exports": [
+        "AdminCategoryInput",
+        "AdminServiceInput",
+        "UserLocationInput",
+        "CreateUserInput",
+        "AssignRMInput",
+        "UpdateRoleInput",
+        "AdminService"
+      ]
+    },
+    {
+      "path": "src/modules/backoffice/application/rm.service.ts",
+      "hash": "79c89868ed853f71d7ddc80decb65b7ba93d446b2f7ad08e253c59e51b283605",
+      "exports": [
+        "RMService"
+      ]
+    },
+    {
+      "path": "src/modules/backoffice/backoffice.module.ts",
+      "hash": "feb8a2c3c934605e5aa53627dffc56f1e0fdeb4c667c6624a188445bd913b5cc",
+      "exports": [
+        "BackofficeModule"
+      ]
+    },
+    {
+      "path": "src/modules/backoffice/presentation/http/accountant.controller.ts",
+      "hash": "b23668a969ad667a247e607a3cb817c8c0cc1856558d6bd3e4a70c6d4963f887",
+      "exports": [
+        "AccountantController"
+      ]
+    },
+    {
+      "path": "src/modules/backoffice/presentation/http/admin.controller.ts",
+      "hash": "f49d8a842be47c01a201f401d5c1af7f3ea0ecae09adb4dbc1a7b99a889fa962",
+      "exports": [
+        "AdminController"
+      ]
+    },
+    {
+      "path": "src/modules/backoffice/presentation/http/dto/rm-assign-accountant.dto.ts",
+      "hash": "1001dda0b006a7b42d3c8b626cf98bcd60c8de27522083c235890ea177beb118",
+      "exports": [
+        "RmAssignAccountantDto"
+      ]
+    },
+    {
+      "path": "src/modules/backoffice/presentation/http/rm.controller.ts",
+      "hash": "2b7cf3d386af0f22c84431e584a1ac8b0c967466062b747692eae8f81eb0d8c1",
+      "exports": [
+        "RMController"
+      ]
+    },
+    {
+      "path": "src/modules/catalog/application/catalog-query.service.ts",
+      "hash": "f6fba2c23ddafd6249e0c4304bbf5b9c74ede99e83a06cb392afcde70e31494b",
+      "exports": [
+        "CatalogQueryService"
+      ]
+    },
+    {
+      "path": "src/modules/catalog/application/catalog.mapper.ts",
+      "hash": "6d362edd9fabb72d6bf3f98e913cef6a4efbc493d1bbcd8072c3c8fe633f0abd",
+      "exports": [
+        "ServiceCategoryRecord",
+        "ServiceRecord",
+        "toServiceCategoryListItem",
+        "toServiceResource"
+      ]
+    },
+    {
+      "path": "src/modules/catalog/catalog.module.ts",
+      "hash": "f4e5cf7ac2cc5d1c3285d669835da77ffb8f41e30c9880fbcfe3b5d7529fca8c",
+      "exports": [
+        "CatalogModule"
+      ]
+    },
+    {
+      "path": "src/modules/catalog/presentation/http/catalog.controller.ts",
+      "hash": "4405d1d3b8d3079678ace6a4d760c03376abf9a975cfa004d1bbaf5c888f508d",
+      "exports": [
+        "CatalogController"
+      ]
+    },
+    {
+      "path": "src/modules/communication/communication.module.ts",
+      "hash": "c74894f470aa6620795ea2e43925e72f372c74257503e990f396215627437b3e",
+      "exports": [
+        "CommunicationModule"
+      ]
+    },
+    {
+      "path": "src/modules/communication/notification.service.spec.ts",
+      "hash": "5daeab6d45856d381117f853e075691cc1c2fa3f478bcd200e47dee70c19dac1",
+      "exports": []
+    },
+    {
+      "path": "src/modules/communication/notification.service.ts",
+      "hash": "101f41da35d9c7cf473bc20d937424851ba9189b3cf820e4cbc055e9e22f1f99",
+      "exports": [
+        "EmailAttachment",
+        "NotificationService"
+      ]
+    },
+    {
+      "path": "src/modules/customer/application/customer-enquiries.service.ts",
+      "hash": "9ef9c80fa2956d95b355f4b7023405a0d82491a32b46c4e1b1eff3b54d8796d0",
+      "exports": [
+        "CustomerEnquiriesService"
+      ]
+    },
+    {
+      "path": "src/modules/customer/application/customer.mapper.ts",
+      "hash": "c9e142493472e5d0779501af1ffe698062fc917837044fc62fcc5ea11df12d71",
+      "exports": [
+        "toEnquiryResource"
+      ]
+    },
+    {
+      "path": "src/modules/customer/customer.module.ts",
+      "hash": "e8b1c89494bc28b726ee3910d8f8a92ab480f6021c8a452673dd6c61e0731660",
+      "exports": [
+        "CustomerModule"
+      ]
+    },
+    {
+      "path": "src/modules/customer/presentation/http/dto/create-enquiry.dto.ts",
+      "hash": "cf790a7bbe9fbffb99780636b60b43cee57ea4e7108b1a87312ce45f9a52eae1",
+      "exports": [
+        "CreateEnquiryDto"
+      ]
+    },
+    {
+      "path": "src/modules/customer/presentation/http/enquiries.controller.ts",
+      "hash": "d58e37144262f28e4ab2fee5db508eadeb9dc606ee3c423beb093e854fb1d789",
+      "exports": [
+        "EnquiriesController"
+      ]
+    },
+    {
+      "path": "src/modules/identity/application/auth-attempt-limiter.ts",
+      "hash": "fd317307c3920bed1c2f9ea02682c8db00772df84ba815dea72c8788ca4e6b5d",
+      "exports": [
+        "AuthAttemptLimiter"
+      ]
+    },
+    {
+      "path": "src/modules/identity/application/auth.service.spec.ts",
+      "hash": "3a3d41b2926cbc998db5209ba977bee6bc8e972d4ca3f09c5f3677eb6989f2dd",
+      "exports": []
+    },
+    {
+      "path": "src/modules/identity/application/auth.service.ts",
+      "hash": "2e5ac96c20195876bd0f096bd6c311c1593d6e6ceae393af5b0744d7c9823e4d",
+      "exports": [
+        "AuthService"
+      ]
+    },
+    {
+      "path": "src/modules/identity/application/identity.mapper.ts",
+      "hash": "dfe92b359a1e8f677e1176ca9b04c5f5e69e3360b002c5fe07b8bdb203ecaa41",
+      "exports": [
+        "UserServiceSummaryRecord",
+        "UserResourceRecord",
+        "toUserResource",
+        "withoutPassword"
+      ]
+    },
+    {
+      "path": "src/modules/identity/application/profile.service.ts",
+      "hash": "5cd112257fd24a68727f67cd51a3dc78a814c516fb466b1c61dc08a436e6fdf0",
+      "exports": [
+        "ProfileService"
+      ]
+    },
+    {
+      "path": "src/modules/identity/application/registration-proof.spec.ts",
+      "hash": "99cc9a2ea34204e6e86d3cccfd92f951bed145a168a50bbe3f64d2783d84f624",
+      "exports": []
+    },
+    {
+      "path": "src/modules/identity/application/registration-proof.ts",
+      "hash": "f34cde0bc1a25137e890d422cc0a9462c73978ee273558eb5ae423ba2bf8c405",
+      "exports": [
+        "createRegistrationProof",
+        "readRegistrationProof"
+      ]
+    },
+    {
+      "path": "src/modules/identity/identity.module.ts",
+      "hash": "e207dd5c3e2351deaa9d29e7f36d1449c8219409828795e30daab409850f2e79",
+      "exports": [
+        "IdentityModule"
+      ]
+    },
+    {
+      "path": "src/modules/identity/infrastructure/auth/jwt-auth.guard.ts",
+      "hash": "51fc903ffa25cb72c7ecc1aa1fed8c9d5bf7c6dd2f7f0efe9d5fa1d7490b020c",
+      "exports": [
+        "JwtAuthGuard"
+      ]
+    },
+    {
+      "path": "src/modules/identity/infrastructure/auth/jwt.strategy.ts",
+      "hash": "d2a69dccce7b0c910bff4a16d31153ad602c2bea350bb160251d4579e0b4df5c",
+      "exports": [
+        "JwtStrategy"
+      ]
+    },
+    {
+      "path": "src/modules/identity/infrastructure/auth/roles.decorator.ts",
+      "hash": "8c07daae55db0b73ef35d67d6d0c212897351d1c3126fd1214dc30689f9432ba",
+      "exports": [
+        "Roles"
+      ]
+    },
+    {
+      "path": "src/modules/identity/infrastructure/auth/roles.guard.spec.ts",
+      "hash": "598e20412fd11f14693ecc71d2dfa8c897830316a4c04b914bdd57e465b5ebe0",
+      "exports": []
+    },
+    {
+      "path": "src/modules/identity/infrastructure/auth/roles.guard.ts",
+      "hash": "d7b79883989e4eb8e98598a2657f14f9d83691e7438322004b7a235437e2aba7",
+      "exports": [
+        "RolesGuard"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/auth.controller.ts",
+      "hash": "20d68b418ae816c893f57465bda92a2ad417a52c1416c755df45652365dd49bd",
+      "exports": [
+        "AuthController"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/current-auth-user.decorator.ts",
+      "hash": "f2d9f6fa8cef7aaa025aee8e4c140c807fb9a29afad902bcaa8800989632950b",
+      "exports": [
+        "CurrentAuthUser"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/change-password.dto.ts",
+      "hash": "acc5c49fa167f0085149eb0b23791a5905741980e7af6d92eb961383c3c879b9",
+      "exports": [
+        "ChangePasswordDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/connect-rm.dto.ts",
+      "hash": "701e7b0748b3a181777874b64e18742f5633a85bda3a3197ae0c533943bb9b51",
+      "exports": [
+        "ConnectRmDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/forgot-password.dto.ts",
+      "hash": "ac99865a904b61b57c4404a0afad30c5b96d20c0f56ddcf32da42e3b72bb3cc0",
+      "exports": [
+        "ForgotPasswordDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/login-with-mobile.dto.ts",
+      "hash": "4c5f0a814540cd364868eb08baddb4ec8e450cc425c52f532bb398fb27d3a7cc",
+      "exports": [
+        "LoginWithMobileDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/login.dto.ts",
+      "hash": "c97e3a375cae55f67182bc242ee3fbdffe32dc696b0eb97761f566ea964c6f1e",
+      "exports": [
+        "LoginDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/oauth-login.dto.ts",
+      "hash": "5f2d185d48162417a7719663138293ad1dc15027742f5efd53b5c7c38bc06c3d",
+      "exports": [
+        "OauthLoginDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/register.dto.ts",
+      "hash": "9fff5a48e1f187dbdd6f2c553dba5ee60a680f440ae3b87b02601561f3c07a83",
+      "exports": [
+        "RegisterDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/reset-password.dto.ts",
+      "hash": "ece020bfbe840192d078fab8e4101b7b29e178ef41964a225379906bbaf2662b",
+      "exports": [
+        "ResetPasswordDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/search-rm.dto.ts",
+      "hash": "2c35aa830a7b24ed8eb6ac00f908acebba3ae1b58925c75e9e2001929ae033da",
+      "exports": [
+        "SearchRmDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/send-login-otp.dto.ts",
+      "hash": "9af0787eaf51042fec81f168e93f31941b8f5825faabf7f158a6e1ad90a74d95",
+      "exports": [
+        "SendLoginOtpDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/send-otp.dto.ts",
+      "hash": "e0beaa487fca4736c209391d841cf53d63c3574eb5ad0f927d52ed2d676fc6bc",
+      "exports": [
+        "SendOtpDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/update-profile.dto.ts",
+      "hash": "8e8158a70ee02ff0e58a6eb66e842057ca5f334873def0a29e540b3c1da76eeb",
+      "exports": [
+        "UpdateProfileDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/dto/verify-otp.dto.ts",
+      "hash": "2b4aaca5413f3f8a5ee7eb8776e316bc095ac3b463ef55a095abba82a083654a",
+      "exports": [
+        "VerifyOtpDto"
+      ]
+    },
+    {
+      "path": "src/modules/identity/presentation/http/profile.controller.ts",
+      "hash": "0a9182ee3c349eb0057cb290052d4b3f9d68217abf720a82a1fcdb5fc001642f",
+      "exports": [
+        "ProfileController"
+      ]
+    },
+    {
+      "path": "src/modules/mcp-access/mcp-access.controller.ts",
+      "hash": "66fd5c66ee1172a72441c7a09993d5afad1b857cb5db2a41f854d1bf0573916e",
+      "exports": [
+        "McpAccessController"
+      ]
+    },
+    {
+      "path": "src/modules/mcp-access/mcp-access.module.ts",
+      "hash": "e21f8e4c4d6d18791056c613c213116db30b14a4bb8daed5bbdb5f7d7eaa82bf",
+      "exports": [
+        "McpAccessModule"
+      ]
+    },
+    {
+      "path": "src/modules/mcp-access/mcp-access.service.ts",
+      "hash": "f89efc2919ada21f6c7a13d5d5c0a1f60cfd24f9b6677b089632cd2024cce5b7",
+      "exports": [
+        "McpAccessService"
+      ]
+    },
+    {
+      "path": "src/modules/mcp-access/mcp-contract.ts",
+      "hash": "f39db7afc471000619a789adfa0bb1024450990a8785d0c711739fc9bfb8d5e9",
+      "exports": [
+        "Obj",
+        "object",
+        "text",
+        "integer",
+        "strings",
+        "keys",
+        "SCOPES",
+        "BridgeDto",
+        "ConsentDto",
+        "PrepareDto",
+        "DecisionDto",
+        "PageDto"
+      ]
+    },
+    {
+      "path": "src/modules/mcp-access/mcp-oauth.service.ts",
+      "hash": "e4645e0b0226947c2366b4cb93f90075fe446e6b499ebd4c3610229364c0cc76",
+      "exports": [
+        "tokenKey",
+        "McpOAuthService"
+      ]
+    },
+    {
+      "path": "src/modules/media/dto/list-media-query.dto.ts",
+      "hash": "17a2c12a929eb8a977781ebe01697c802dfffd56604317368c211298ef83128d",
+      "exports": [
+        "ListMediaQueryDto"
+      ]
+    },
+    {
+      "path": "src/modules/media/media.controller.spec.ts",
+      "hash": "a4a7fc5e1ef860fedee8592b153ba95fe3221eb725b9ec6c2982dfec021a0107",
+      "exports": []
+    },
+    {
+      "path": "src/modules/media/media.controller.ts",
+      "hash": "7ca44a7aaadb0717473f5236e687fa3698ed8845136ef558a8362a0f7d41b3a3",
+      "exports": [
+        "MediaController"
+      ]
+    },
+    {
+      "path": "src/modules/media/media.module.ts",
+      "hash": "47aae2f37983a6c4b68ce81f69d771a29af57b6dd1be1068765c50e5906acb5b",
+      "exports": [
+        "MediaModule"
+      ]
+    },
+    {
+      "path": "src/modules/media/media.service.spec.ts",
+      "hash": "224b863189e52859b76aa2735d4fdc1dc7ae2d7aba9996131072efe2dc4869e8",
+      "exports": []
+    },
+    {
+      "path": "src/modules/media/media.service.ts",
+      "hash": "b85f3c017e64db2f50577048ac067c83d907909eec8ec924216351075701193e",
+      "exports": [
+        "MediaService"
+      ]
+    },
+    {
+      "path": "src/modules/media/types/media-asset.types.ts",
+      "hash": "ab89417542f134724dcaddd95ec3a679049dac142b780b9026dd0568e2cbe1a0",
+      "exports": [
+        "UploadedFile",
+        "MEDIA_FOLDERS",
+        "MediaFolder",
+        "isMediaFolder",
+        "ALLOWED_MIME_TYPES",
+        "MAX_FILE_SIZE_BYTES"
+      ]
+    },
+    {
+      "path": "src/modules/operations/application/cart.service.spec.ts",
+      "hash": "e3e9590e88ae352c6bfc1a37c1807bacc4794bce4ee098e95ff5c9cc4294ea12",
+      "exports": []
+    },
+    {
+      "path": "src/modules/operations/application/cart.service.ts",
+      "hash": "a3f700fbf2734643327b5337f3b206bf65e673cec9cb12286e92dc4d4d12e9ad",
+      "exports": [
+        "CartService"
+      ]
+    },
+    {
+      "path": "src/modules/operations/application/document-upload.service.spec.ts",
+      "hash": "039d4998b71b16d321cc7bebb707a900f7ab9a642d029cd8fa06b41023cf1e82",
+      "exports": []
+    },
+    {
+      "path": "src/modules/operations/application/document-upload.service.ts",
+      "hash": "a76b5fd5fd143ce851203d71fa4b7578991e05602ad8fd5647e1c66e03241923",
+      "exports": [
+        "UploadedDocumentFile",
+        "DocumentUploadService"
+      ]
+    },
+    {
+      "path": "src/modules/operations/application/operations.mapper.spec.ts",
+      "hash": "0dea424751fe75571e9fb83145eb61c28e7e3ba8bccf5fa76dcf939004d8819e",
+      "exports": []
+    },
+    {
+      "path": "src/modules/operations/application/operations.mapper.ts",
+      "hash": "1dcff5badd2f76cbb74bb6e3a5b164d34c761079ea6d322410b971dd54133662",
+      "exports": [
+        "DocumentVisibilityRecord",
+        "RequestDocumentRecord",
+        "UserServiceRecord",
+        "isClientVisibleDocument",
+        "toUserServiceResource"
+      ]
+    },
+    {
+      "path": "src/modules/operations/application/payment-service-ids.spec.ts",
+      "hash": "4c2e44b853b97c5c1613b283bcd19682de83777b4e88457e19c1272331c7e064",
+      "exports": []
+    },
+    {
+      "path": "src/modules/operations/application/payment-service-ids.ts",
+      "hash": "a91c4ab7acb9f162b0d3700bfae3f216b95b15fcc912c1210c5442c9052e5948",
+      "exports": [
+        "resolvePaymentServiceIds"
+      ]
+    },
+    {
+      "path": "src/modules/operations/application/payment-status.ts",
+      "hash": "5aeec5387e274f69ac3fb1582b3cab9aa5f55ff24e0b3aaa5583169d6bc36e8b",
+      "exports": [
+        "PAYMENT_STATUS",
+        "USER_SERVICE_PAYMENT_PENDING_STATUS",
+        "HIDDEN_USER_SERVICE_STATUSES",
+        "getPaidPaymentStatusValues",
+        "getActivePaymentStatusValues",
+        "getRetryablePaymentStatusValues",
+        "normalizePaymentStatus",
+        "isPaidPaymentStatus",
+        "normalizePaymentProviderStatus",
+        "isSettledPaymentRecord",
+        "resolveDismissedPaymentStatus"
+      ]
+    },
+    {
+      "path": "src/modules/operations/application/payment.service.spec.ts",
+      "hash": "bd41e71980569214763e3cd209a658b3121b0f108eb5254362cfb616d29cc8d5",
+      "exports": []
+    },
+    {
+      "path": "src/modules/operations/application/payment.service.ts",
+      "hash": "f71aa98486be3eeb4961b3237cd473e7daa63f420f0ec9896c58e964ed24515c",
+      "exports": [
+        "VerifyPaymentPayload",
+        "PaymentService"
+      ]
+    },
+    {
+      "path": "src/modules/operations/application/slots.service.ts",
+      "hash": "85f71256b1a0584bf998818d744bb07e163fff72b6f906b582d67c48cc76ebc1",
+      "exports": [
+        "SlotsService"
+      ]
+    },
+    {
+      "path": "src/modules/operations/application/user-service-status.spec.ts",
+      "hash": "3de5f2c5366593851a89ac3f41bfaacb2623e8aea714129fbfb941a0e2c73c08",
+      "exports": []
+    },
+    {
+      "path": "src/modules/operations/application/user-service-status.ts",
+      "hash": "c5a190e063289cfcf2e6e89b1da4dc27592284e97098f72c75974f2e7de34453",
+      "exports": [
+        "REVIEW_QUEUE_APPLICATION_STATUSES",
+        "buildAdminApplicationWhere",
+        "normalizeLegacyUserServicePaymentStatus"
+      ]
+    },
+    {
+      "path": "src/modules/operations/application/user-services.service.spec.ts",
+      "hash": "b45ae2900438f20f55e8f5732f4f519dd09b6e48937713574e93dde9c5a8a698",
+      "exports": []
+    },
+    {
+      "path": "src/modules/operations/application/user-services.service.ts",
+      "hash": "ba2749968260e845728e1f0a6a52305c23f1423dd8aae1ccd72772b6802ad1cd",
+      "exports": [
+        "UpdateApplicationStatusInput",
+        "ClientDocumentApprovalInput",
+        "UserServicesService"
+      ]
+    },
+    {
+      "path": "src/modules/operations/operations.module.ts",
+      "hash": "97b6040c8bcb984ad1c51fe1df72b42bc0846ffd1052b4faa70566d405ce6d40",
+      "exports": [
+        "OperationsModule"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/accountant.controller.ts",
+      "hash": "86b4428fa2a437129d6d8cd285262b6b79cb90729a43a2e88e52a5ad38a89daf",
+      "exports": [
+        "AccountantController"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/apply-service-request.parser.spec.ts",
+      "hash": "21b71b1695cf39f67c147a756d46e6caff0bb461c8628e2ad5561ce014d4b9e7",
+      "exports": []
+    },
+    {
+      "path": "src/modules/operations/presentation/http/apply-service-request.parser.ts",
+      "hash": "6d42fb419eb96b7269d1fc97e7fe6b03bf6b7c228b4e4647faaa6cae9c2fde26",
+      "exports": [
+        "parseApplyServiceDto",
+        "parseApplyServiceDocumentMetadata",
+        "normalizeUploadedDocumentFiles",
+        "mergeUploadedFilesWithMetadata"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/cart.controller.ts",
+      "hash": "aaee619cd15f29d1992c7cef202d90d78dcfb4ceac1af4ca82377ebbf94798d5",
+      "exports": [
+        "CartController"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/dto/add-to-cart.dto.ts",
+      "hash": "c182d07e8659a5e7a84f5a9a18f14ec37f0a552c251791a6a4f43652e3d4672b",
+      "exports": [
+        "AddToCartDto"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/dto/apply-service.dto.ts",
+      "hash": "6bdad908232e01d57c4e8e6e12216ec0a08329f487c209a850595757e03b45b9",
+      "exports": [
+        "ApplyServiceFormData",
+        "ApplyServiceDto"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/dto/payment.dto.ts",
+      "hash": "dac574e61d83246ca314974d1a4ae1ad4a90dee2d3a9d76873ea7a52f744ba79",
+      "exports": [
+        "CreatePaymentOrderDto",
+        "VerifyPaymentDto",
+        "PaymentReasonDto",
+        "FailPaymentDto"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/payment-webhook.controller.ts",
+      "hash": "fae385d21548378ef31fa686dababebfaac02c5c5af0caa19ea691a716d01d02",
+      "exports": [
+        "PaymentWebhookController"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/payment.controller.ts",
+      "hash": "e222701d93a945f2eccc9f83122bf882a71e42b89b8b6abbd5c4708c5de913d2",
+      "exports": [
+        "PaymentController"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/private-service-document.controller.spec.ts",
+      "hash": "eb9d0dfd53b1352f41bb3949aa0d2022fc8759eaa05f65daca1f104d74a587a3",
+      "exports": []
+    },
+    {
+      "path": "src/modules/operations/presentation/http/private-service-document.controller.ts",
+      "hash": "2fe45b5fbe401577c95d46aca01edb7d04038fe2fb6394502759de41dbaa94a3",
+      "exports": [
+        "canReadServiceDocument",
+        "PrivateServiceDocumentController"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/rm.controller.ts",
+      "hash": "77eedc37e51d27e2cc87f1fe7f1f7a57f820f1b3bfb7d439abcea06b258a75ad",
+      "exports": [
+        "RMController"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/slots.controller.ts",
+      "hash": "bf612d66a2f30935b4ed9469de568f38fb3a858e47101da0835075a328696da2",
+      "exports": [
+        "SlotsController"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/user-orders.controller.ts",
+      "hash": "6029f282dda50579ecce6d02451ffed94ffadc5e9f114090565f62b376f21720",
+      "exports": [
+        "UserOrdersController"
+      ]
+    },
+    {
+      "path": "src/modules/operations/presentation/http/user-services.controller.ts",
+      "hash": "dc38d5313483eed5bcb994fedb4ff94f1fded2fb4c4915bd2d63531f1d2b108e",
+      "exports": [
+        "UserServicesController"
+      ]
+    },
+    {
+      "path": "src/modules/platform/health/application/health.service.spec.ts",
+      "hash": "0ebaa822da9c352b6b47a37e3c05121165c1fa0185d3c7454fd3ef335741b13f",
+      "exports": []
+    },
+    {
+      "path": "src/modules/platform/health/application/health.service.ts",
+      "hash": "12364126e597c0021f9b4ffcc80ffd701eac06cd49db0b7143ff88119c66ee7b",
+      "exports": [
+        "HealthService"
+      ]
+    },
+    {
+      "path": "src/modules/platform/health/health.module.ts",
+      "hash": "4f01aee0339999f5c90e1cf9e2aa1a7d4844d231fec8b5863901e7318e596dbb",
+      "exports": [
+        "HealthModule"
+      ]
+    },
+    {
+      "path": "src/modules/platform/health/presentation/http/health.controller.ts",
+      "hash": "6e975ced796adb97103487ee4ba61800ff012d1eb06fd77e466467535eb962e9",
+      "exports": [
+        "HealthController"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/itr-broker-import.ts",
+      "hash": "80b8b7f4a520dc190ee21d55f776564e553f4353a5f3a46ddefe0c17dab025ba",
+      "exports": [
+        "BrokerSourceFormat",
+        "detectBrokerFormat",
+        "isForeignBroker",
+        "isDomesticBroker",
+        "parseForeignBrokerRows",
+        "parseDomesticBrokerRows",
+        "parseFriendlyInterestRows",
+        "parse26AsRows"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/itr-calculation.ts",
+      "hash": "3a2c5daa0ac0bec113cc9a387de6f4e905548525b9af92cc74d14dab6f074817",
+      "exports": [
+        "RULES_VERSION",
+        "RegimeResult",
+        "ItrComputation",
+        "hraExemption",
+        "calculateReturn"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/itr-cleartax-imports.spec.ts",
+      "hash": "0a27cb69f02149f036c31344dfba53d6734ef704b2babe0cab6a0ad56a742526",
+      "exports": []
+    },
+    {
+      "path": "src/modules/self-itr/itr-domain.ts",
+      "hash": "ddceed9b12f5364c444b5433e47cd0d143a5b808d46f7f21ef81ee1563efd91a",
+      "exports": [
+        "ItrForm",
+        "JsonValue",
+        "Entry",
+        "Issue",
+        "Field",
+        "ItrModule",
+        "ItrDraft",
+        "MODULES",
+        "fieldApplies",
+        "DEDUCTION_GROUPS",
+        "PROFIT_KEYS",
+        "sumEntryAmounts",
+        "declaredBusinessProfit",
+        "otherSalaryExemption",
+        "emptyDraft",
+        "migrateDraft",
+        "recommendForm"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/itr-flow.spec.ts",
+      "hash": "03ccb8c45792e33b6a6a5a2551c319c74d503ee639f0fbcb610f3e02d0f9a82b",
+      "exports": [
+        "validDraft"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/itr-import.ts",
+      "hash": "f872a461fed76b6842bec5d40df57ea56ca555926b63c23647a0c953e9420977",
+      "exports": [
+        "ImportPayload",
+        "ImportPreview",
+        "ImportFile",
+        "csvRows",
+        "parseImport",
+        "mergeImport"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/itr-prefill.ts",
+      "hash": "8b4e80f92c8824d15bae075fafe6dfa56ca754625404eb4a30686ec0f11fe26f",
+      "exports": [
+        "guidedPrefill",
+        "prefillFromAisJson"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/itr-schema.ts",
+      "hash": "03df546d855fbf4cddcc23c448659f6e3e0430cafc559c1f3434d7cc709c3570",
+      "exports": [
+        "SchemaNode",
+        "OfficialField",
+        "SCHEMA_FILES",
+        "validateOfficial",
+        "labelFor",
+        "officialSchema"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/itr-validation.filter.ts",
+      "hash": "68a38a4ad25fc887a3b1513f53247336d1739416bef1f7a40cb1d17f753a1c2f",
+      "exports": [
+        "ItrValidationFilter"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/itr-validation.ts",
+      "hash": "748e15b0db589d54359fac394728fae8c184191c22db085c2c15811eb93d0614",
+      "exports": [
+        "validateDraft",
+        "assertSafeJson"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/itr-video-fields.spec.ts",
+      "hash": "7aef594d315709ec946828a74d6c358ae085111fb2a69e6096d5e2bd844f576f",
+      "exports": []
+    },
+    {
+      "path": "src/modules/self-itr/private-storage.service.ts",
+      "hash": "1f4cca59f7f7606688eb367aabb3e620e0c7885845254ddcf6726242c400309f",
+      "exports": [
+        "SelfItrPrivateStorage"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/self-itr-accountant.controller.ts",
+      "hash": "b7d111f049d9127204294a47e34bbcd2805c14a10f2ff0cf1768344bdb3926fb",
+      "exports": [
+        "SelfItrAccountantController"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/self-itr-history.controller.spec.ts",
+      "hash": "62deccb1e73e70f95896cb1c161b49948a36040cc327da212d6b21a591d4ba9b",
+      "exports": []
+    },
+    {
+      "path": "src/modules/self-itr/self-itr-history.controller.ts",
+      "hash": "81f3b737ff1d3b1f60c11289892e015d938864f8eeeeaa1a99bc42573cc03b7a",
+      "exports": [
+        "SelfItrHistoryController"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/self-itr.controller.ts",
+      "hash": "81e102192cb494a3169540432f52837c2d3c1f73db0f765fdcf273c78c30228a",
+      "exports": [
+        "SelfItrController"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/self-itr.module.ts",
+      "hash": "d079269101383a8054b0024414edf6b98a74aac9feddd362cc0d127d63d68768",
+      "exports": [
+        "SelfItrModule"
+      ]
+    },
+    {
+      "path": "src/modules/self-itr/self-itr.service.spec.ts",
+      "hash": "8bdb6b07e1fae6a93afbeb922363696d30dad4bf151dea3293c229d3b83ff30d",
+      "exports": []
+    },
+    {
+      "path": "src/modules/self-itr/self-itr.service.ts",
+      "hash": "fc07e82ebdb0685f6c9e6dd543b0854f287531b04bae1c5b501234fe7c49f7a7",
+      "exports": [
+        "SelfItrService"
+      ]
+    },
+    {
+      "path": "src/shared/http/api-exception.filter.ts",
+      "hash": "c3e828f1ceb3658eca06f15251cac69df19b1ae97a913ed6ee5075a5ac7724b9",
+      "exports": [
+        "ApiExceptionFilter"
+      ]
+    },
+    {
+      "path": "src/shared/http/api-response.ts",
+      "hash": "95fbdaeb1cd31647add88171f9620deaf68c37ff17cebe775ac32a2ed6c06874",
+      "exports": [
+        "successResponse"
+      ]
+    },
+    {
+      "path": "src/shared/http/http-request-logger.spec.ts",
+      "hash": "b0825c343970de7ae21049c30108d0ba7cca99effedcf551f7342e34a5f1204e",
+      "exports": []
+    },
+    {
+      "path": "src/shared/http/http-request-logger.ts",
+      "hash": "66d9e52b26932155e24b69b057e95b4fb159a08dde859bf73fe4ef346557691d",
+      "exports": [
+        "REQUEST_ID_HEADER",
+        "safeRouteTemplate",
+        "createHttpRequestLogger"
+      ]
+    },
+    {
+      "path": "src/shared/http/private-service-document-path.spec.ts",
+      "hash": "f1b005e2924630286a3fdbbdfad343e9ea6e497c4c400fa947a6f681e2cefb98",
+      "exports": []
+    },
+    {
+      "path": "src/shared/http/private-service-document-path.ts",
+      "hash": "abbfaa94222593ed539403bbc6822a55d4204c54325215522d4a8478ff279e97",
+      "exports": [
+        "serviceDocumentPrivateRoot",
+        "stripUnsafeFilenameCharacters",
+        "privateServiceDocumentPath",
+        "isPrivateServiceStorageRequest",
+        "serviceDocumentFileName",
+        "validServiceDocumentContent"
+      ]
+    },
+    {
+      "path": "src/shared/http/storage-file-resolver.spec.ts",
+      "hash": "5c537a495d1c3a7e37ae454ca726fe6fafb9a5623e740f940fd5b0ebb4e62efd",
+      "exports": []
+    },
+    {
+      "path": "src/shared/http/storage-file-resolver.ts",
+      "hash": "05d22494e22ed0a0642dfa99a4af883a2ed663806ed31b47bcd7b05eebfb17a6",
+      "exports": [
+        "buildStorageRoots",
+        "resolveStorageFilePath"
+      ]
+    },
+    {
+      "path": "src/shared/services/pdf.service.ts",
+      "hash": "c6c1eb5cef65b83ceaf4deaaf44481c96fda9b6bb5e891f749da2e5d3f95b8dd",
+      "exports": [
+        "PdfService"
+      ]
+    },
+    {
+      "path": "src/shared/services/prisma-client-options.ts",
+      "hash": "74bb83dda8e2543ea65c52caec705372629406cbc950648706db382fc92de78f",
+      "exports": [
+        "createPrismaClientOptions"
+      ]
+    },
+    {
+      "path": "src/shared/services/prisma.module.ts",
+      "hash": "9223a0889abb0669020e94a9b8c1e68274cdc05533c1f79d84fe516450e94ebd",
+      "exports": [
+        "PrismaModule"
+      ]
+    },
+    {
+      "path": "src/shared/services/prisma.service.ts",
+      "hash": "7baaacc3cf7dd975bf764f0e1d1174b3a96be5bdec0d76c9e62632427eab643a",
+      "exports": [
+        "PrismaService"
+      ]
+    },
+    {
+      "path": "src/shared/shared.module.ts",
+      "hash": "3e94f79e94639704330e3de4f7927e4abfd82b6e3419cf5b0ffd0ad5a1a5312c",
+      "exports": [
+        "SharedModule"
+      ]
+    },
+    {
+      "path": "src/shared/utils/unique-id.generator.spec.ts",
+      "hash": "17ff24baa0684efd5d5541a22fd18c7ce1040bf34860848f0a93b9d7e9d2ae9a",
+      "exports": []
+    },
+    {
+      "path": "src/shared/utils/unique-id.generator.ts",
+      "hash": "9c3b8b2f8001e0d37ec24315ca0b9c89df6ba9c7729cff63caf313f6272cdef7",
+      "exports": [
+        "UserUniqueIdOptions",
+        "UniqueIDGenerator"
+      ]
+    },
+    {
+      "path": "src/shared/validators/password.validator.ts",
+      "hash": "113179c00bef089acbb045099673bb01cef5cfcb8b66983f7b403142fadf47a7",
+      "exports": [
+        "PASSWORD_ERROR_MESSAGE",
+        "validatePassword",
+        "IsStrongPasswordConstraint",
+        "IsStrongPassword"
+      ]
+    }
+  ],
+  "note": "Discovery candidates only; inspect definitions and consumers before reuse."
+}

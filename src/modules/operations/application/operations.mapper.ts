@@ -1,3 +1,33 @@
+import type {
+  Payment,
+  ServiceRequestDocument,
+  User,
+  UserService,
+} from '@prisma/client';
+import type { ServiceRecord } from '../../catalog/application/catalog.mapper';
+import type { UserResourceRecord } from '../../identity/application/identity.mapper';
+
+export type DocumentVisibilityRecord = Pick<
+  ServiceRequestDocument,
+  | 'documentType'
+  | 'documentCategory'
+  | 'uploadedById'
+  | 'status'
+  | 'fileName'
+  | 'isFinal'
+> & { uploadedBy?: Pick<User, 'role'> | null };
+export type RequestDocumentRecord = ServiceRequestDocument & {
+  uploadedBy?: Pick<User, 'id' | 'name' | 'role'> | null;
+  fileUrl?: string | null;
+};
+export type UserServiceRecord = UserService & {
+  user?: UserResourceRecord | null;
+  accountant?: UserResourceRecord | null;
+  service?: ServiceRecord | null;
+  requestDocuments?: RequestDocumentRecord[] | null;
+  latestPayment?: Payment | null;
+};
+
 import { toServiceResource } from '../../catalog/application/catalog.mapper';
 import { toUserResource } from '../../identity/application/identity.mapper';
 import { normalizePaymentStatus } from './payment-status';
@@ -16,7 +46,7 @@ function toJsonSafeScalar(value: unknown) {
   return value;
 }
 
-function looksLikeCertificate(document: any) {
+function looksLikeCertificate(document: DocumentVisibilityRecord) {
   if (document.documentCategory === 'certificate') {
     return true;
   }
@@ -26,7 +56,7 @@ function looksLikeCertificate(document: any) {
   return haystack.includes('certificate');
 }
 
-function looksLikeReport(document: any) {
+function looksLikeReport(document: DocumentVisibilityRecord) {
   if (document.documentCategory === 'report') {
     return true;
   }
@@ -36,7 +66,10 @@ function looksLikeReport(document: any) {
   return haystack.includes('report');
 }
 
-function isClientVisibleDocument(document: any, ownerUserId?: number | null) {
+export function isClientVisibleDocument(
+  document: DocumentVisibilityRecord,
+  ownerUserId?: number | null,
+) {
   const type = String(document.documentType || '').toLowerCase();
   const category = String(document.documentCategory || '').toLowerCase();
   const role = String(document.uploadedBy?.role || '').toLowerCase();
@@ -131,7 +164,7 @@ function isClientVisibleDocument(document: any, ownerUserId?: number | null) {
   return false;
 }
 
-function toServiceRequestDocumentResource(document: any) {
+function toServiceRequestDocumentResource(document: RequestDocumentRecord) {
   const resolvedFileUrl = document.filePath ?? document.fileUrl ?? null;
 
   return {
@@ -162,14 +195,16 @@ function toServiceRequestDocumentResource(document: any) {
 }
 
 export function toUserServiceResource(
-  userService: any,
+  userService: UserServiceRecord,
   options: UserServiceResourceOptions = {},
 ) {
   const { includeInternalDocuments = true, ownerUserId = null } = options;
-  let requestDocuments = Array.isArray(userService.requestDocuments)
+  let requestDocuments: RequestDocumentRecord[] = Array.isArray(
+    userService.requestDocuments,
+  )
     ? includeInternalDocuments
       ? userService.requestDocuments
-      : userService.requestDocuments.filter((document: any) =>
+      : userService.requestDocuments.filter((document) =>
           isClientVisibleDocument(document, ownerUserId),
         )
     : [];
@@ -180,14 +215,14 @@ export function toUserServiceResource(
     const approvedCategories = new Set(
       requestDocuments
         .filter(
-          (document: any) =>
+          (document) =>
             document.status === 'approved' || document.status === 'verified',
         )
-        .map((document: any) => document.documentCategory)
+        .map((document) => document.documentCategory)
         .filter(Boolean),
     );
 
-    requestDocuments = requestDocuments.filter((doc: any) => {
+    requestDocuments = requestDocuments.filter((doc) => {
       const status = String(doc.status || '').toLowerCase();
       const category = String(doc.documentCategory || '').toLowerCase();
       const documentType = String(doc.documentType || '').toLowerCase();
@@ -236,7 +271,7 @@ export function toUserServiceResource(
   const documentMap = includeInternalDocuments
     ? userService.documents
     : Object.fromEntries(
-        requestDocuments.map((document: any) => [
+        requestDocuments.map((document) => [
           document.documentName || document.documentType || document.fileName,
           document.filePath ?? document.fileUrl ?? null,
         ]),

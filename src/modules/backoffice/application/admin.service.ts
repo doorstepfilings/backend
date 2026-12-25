@@ -1,3 +1,6 @@
+import { Prisma, type UserService } from '@prisma/client';
+import { withoutPassword } from '../../identity/application/identity.mapper';
+import { Logger } from '@nestjs/common';
 import {
   BadRequestException,
   Injectable,
@@ -27,11 +30,14 @@ import {
   toAdminCategoryResource,
   toAdminServiceResource,
 } from './admin.mapper';
-import { validatePassword, PASSWORD_ERROR_MESSAGE } from '../../../shared/validators/password.validator';
+import {
+  validatePassword,
+  PASSWORD_ERROR_MESSAGE,
+} from '../../../shared/validators/password.validator';
 
-export type AdminCategoryInput = any;
+export type AdminCategoryInput = unknown;
 
-export type AdminServiceInput = any;
+export type AdminServiceInput = unknown;
 
 export type UserLocationInput = {
   address?: string | null;
@@ -66,11 +72,7 @@ export class AdminService {
     'rejected',
   ];
 
-    private static readonly ENQUIRY_STATUSES = [
-        'pending',
-        'responded',
-        'closed',
-    ];
+  private static readonly ENQUIRY_STATUSES = ['pending', 'responded', 'closed'];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -90,7 +92,7 @@ export class AdminService {
     return parsed;
   }
 
-  private normalizeOptionalText(value: unknown) {
+  private normalizeOptionalText(value: string | null | undefined) {
     if (value === null) {
       return null;
     }
@@ -211,11 +213,18 @@ export class AdminService {
   // ─── User Management ──────────────────────────────────────────────────────
 
   async getUsers(role?: string) {
-    return (await this.prisma.user.findMany({
+    const users = await this.prisma.user.findMany({
       where: role ? { role } : {},
       include: { regionalManager: true, accountant: true },
       orderBy: { createdAt: 'desc' },
-    })) as any[];
+    });
+    return users.map((user) => ({
+      ...withoutPassword(user),
+      regionalManager: user.regionalManager
+        ? withoutPassword(user.regionalManager)
+        : null,
+      accountant: user.accountant ? withoutPassword(user.accountant) : null,
+    }));
   }
 
   async getRMs() {
@@ -223,14 +232,14 @@ export class AdminService {
       where: { role: 'regional_manager' },
       include: {
         _count: {
-                    select: { assignedUsers: true }
-                }
-            }
+          select: { assignedUsers: true },
+        },
+      },
     });
 
-        return rms.map(rm => ({
-      ...rm,
-            assigned_users_count: rm._count.assignedUsers
+    return rms.map((rm) => ({
+      ...withoutPassword(rm),
+      assigned_users_count: rm._count.assignedUsers,
     }));
   }
 
@@ -239,14 +248,14 @@ export class AdminService {
       where: { role: 'accountant' },
       include: {
         _count: {
-                    select: { assignedAccountants: true }
-                }
-            }
+          select: { assignedAccountants: true },
+        },
+      },
     });
 
-        return accountants.map(acc => ({
-      ...acc,
-            assigned_users_count: acc._count.assignedAccountants
+    return accountants.map((acc) => ({
+      ...withoutPassword(acc),
+      assigned_users_count: acc._count.assignedAccountants,
     }));
   }
 
@@ -257,7 +266,9 @@ export class AdminService {
     });
 
     if (existingEmail) {
-      throw new BadRequestException('This email address is already registered.');
+      throw new BadRequestException(
+        'This email address is already registered.',
+      );
     }
 
     if (data.mobile_number) {
@@ -272,15 +283,13 @@ export class AdminService {
       }
     }
 
-    const defaultPassword = 'password123';
-    const passwordToHash = data.password || defaultPassword;
-    if (!validatePassword(passwordToHash)) {
+    if (!data.password || !validatePassword(data.password)) {
       throw new BadRequestException(PASSWORD_ERROR_MESSAGE);
     }
 
-    const hashedPassword = await hash(passwordToHash, 10);
+    const hashedPassword = await hash(data.password, 10);
 
-    const userData: any = {
+    const userData: Prisma.UserUncheckedCreateInput = {
       name: data.name,
       email,
       password: hashedPassword,
@@ -292,8 +301,10 @@ export class AdminService {
 
     if (data.role === 'regional_manager') {
       this.assertRegionalManagerLocation(data);
-      userData.rmUniqueId =
-        await this.generateUniqueUserUniqueId('regional_manager', data);
+      userData.rmUniqueId = await this.generateUniqueUserUniqueId(
+        'regional_manager',
+        data,
+      );
     } else if (data.role === 'accountant') {
       userData.accountantUniqueId =
         await this.generateUniqueUserUniqueId('accountant');
@@ -302,17 +313,16 @@ export class AdminService {
     const saved = await this.prisma.user.create({ data: userData });
 
     // Send welcome email
-    await this.notificationService.sendWelcomeNotification(saved as any);
+    await this.notificationService.sendWelcomeNotification(saved);
 
-
-    return saved;
+    return withoutPassword(saved);
   }
 
   async deleteUser(id: number) {
-    const user = (await this.prisma.user.findUniqueOrThrow({
+    const user = await this.prisma.user.findUniqueOrThrow({
       where: { id },
       include: { assignedUsers: true, assignedAccountants: true },
-    })) as any;
+    });
 
     if (user.role === 'super_admin') {
       throw new BadRequestException('Cannot delete Super Admin');
@@ -324,10 +334,7 @@ export class AdminService {
       );
     }
 
-        if (
-            user.role === 'accountant' &&
-            user.assignedAccountants.length > 0
-        ) {
+    if (user.role === 'accountant' && user.assignedAccountants.length > 0) {
       throw new BadRequestException(
         'Cannot delete Accountant with assigned users. Please reassign first.',
       );
@@ -380,8 +387,16 @@ export class AdminService {
 
         await tx.user.delete({ where: { id } });
       });
-    } catch (error: any) {
-      if (error?.code === 'P2003' || error?.cause?.code === '23001') {
+    } catch (error) {
+      if (
+        (error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2003') ||
+        (error instanceof Error &&
+          error.cause &&
+          typeof error.cause === 'object' &&
+          'code' in error.cause &&
+          error.cause.code === '23001')
+      ) {
         throw new BadRequestException(
           'Cannot delete user. The user has associated records that could not be automatically deleted.',
         );
@@ -390,10 +405,14 @@ export class AdminService {
     }
   }
 
-  async assignRM(userId: number, rmId: number | null, data: UserLocationInput = {}) {
+  async assignRM(
+    userId: number,
+    rmId: number | null,
+    data: UserLocationInput = {},
+  ) {
     userId = this.normalizeInteger(userId, 'user_id');
     rmId =
-      rmId === null || rmId === undefined || rmId === ('' as any)
+      rmId === null || rmId === undefined || String(rmId) === ''
         ? null
         : this.normalizeInteger(rmId, 'rm_id');
 
@@ -414,21 +433,25 @@ export class AdminService {
       if (count >= 20 && user.rmId !== rmId) {
         throw new BadRequestException('RM limit reached (max 20)');
       }
-      return this.prisma.user.update({
-        where: { id: userId },
-        data: {
-          rmId,
-          ...this.normalizeLocationData(data),
-        },
-      });
+      return withoutPassword(
+        await this.prisma.user.update({
+          where: { id: userId },
+          data: {
+            rmId,
+            ...this.normalizeLocationData(data),
+          },
+        }),
+      );
     } else {
-      return this.prisma.user.update({
-        where: { id: userId },
-        data: {
-          rmId: null,
-          ...this.normalizeLocationData(data),
-        },
-      });
+      return withoutPassword(
+        await this.prisma.user.update({
+          where: { id: userId },
+          data: {
+            rmId: null,
+            ...this.normalizeLocationData(data),
+          },
+        }),
+      );
     }
   }
 
@@ -437,7 +460,7 @@ export class AdminService {
     accountantId =
       accountantId === null ||
       accountantId === undefined ||
-      accountantId === ('' as any)
+      String(accountantId) === ''
         ? null
         : this.normalizeInteger(accountantId, 'accountant_id');
 
@@ -445,15 +468,13 @@ export class AdminService {
       where: { id: userId },
     });
     if (user.role !== 'user') {
-            throw new BadRequestException(
-                'Accountant can only be assigned to users',
-            );
+      throw new BadRequestException('Accountant can only be assigned to users');
     }
 
     if (accountantId) {
-      const accountant = (await this.prisma.user.findFirstOrThrow({
+      const accountant = await this.prisma.user.findFirstOrThrow({
         where: { id: accountantId, role: 'accountant' },
-      })) as any;
+      });
 
       // Sync active services with the new accountant
       await this.prisma.userService.updateMany({
@@ -472,17 +493,20 @@ export class AdminService {
 
       const updatedUser = await this.prisma.user.update({
         where: { id: userId },
-                data: { accountantId }
+        data: { accountantId },
       });
 
       // Notify the accountant
       await this.notificationService
-        .sendAccountantAssignmentNotification(accountant, user as any)
-        .catch((err) =>
-          console.error('[AdminService] Failed to notify accountant:', err),
+        .sendAccountantAssignmentNotification(accountant, user)
+        .catch(() =>
+          Logger.error(
+            { event: 'accountant_notification_failed' },
+            'AdminService',
+          ),
         );
 
-      return updatedUser;
+      return withoutPassword(updatedUser);
     } else {
       await this.prisma.userService.updateMany({
         where: {
@@ -498,23 +522,27 @@ export class AdminService {
         data: { accountantId: null },
       });
 
-      return this.prisma.user.update({
-        where: { id: userId },
-        data: { accountantId: null },
-      });
+      return withoutPassword(
+        await this.prisma.user.update({
+          where: { id: userId },
+          data: { accountantId: null },
+        }),
+      );
     }
   }
 
   async updateRole(id: number, roleOrData: string | UpdateRoleInput) {
     id = this.normalizeInteger(id, 'id');
 
-    const user = (await this.prisma.user.findUniqueOrThrow({
+    const user = await this.prisma.user.findUniqueOrThrow({
       where: { id },
       include: { assignedUsers: true, assignedAccountants: true },
-    })) as any;
+    });
 
     const role =
-      typeof roleOrData === 'string' ? roleOrData : String(roleOrData.role || '');
+      typeof roleOrData === 'string'
+        ? roleOrData
+        : String(roleOrData.role || '');
 
     if (!role) {
       throw new BadRequestException('Role is required');
@@ -540,7 +568,7 @@ export class AdminService {
       );
     }
 
-    const updateData: any = { role };
+    const updateData: Prisma.UserUncheckedUpdateInput = { role };
     if (typeof roleOrData !== 'string') {
       Object.assign(updateData, this.normalizeLocationData(roleOrData));
     }
@@ -572,17 +600,21 @@ export class AdminService {
       };
 
       this.assertRegionalManagerLocation(location);
-      updateData.rmUniqueId =
-        await this.generateUniqueUserUniqueId('regional_manager', location);
+      updateData.rmUniqueId = await this.generateUniqueUserUniqueId(
+        'regional_manager',
+        location,
+      );
     } else if (role === 'accountant' && !user.accountantUniqueId) {
       updateData.accountantUniqueId =
         await this.generateUniqueUserUniqueId('accountant');
     }
 
-    return this.prisma.user.update({
-      where: { id },
-      data: updateData,
-    });
+    return withoutPassword(
+      await this.prisma.user.update({
+        where: { id },
+        data: updateData,
+      }),
+    );
   }
 
   // ─── Category Management ──────────────────────────────────────────────────
@@ -618,6 +650,7 @@ export class AdminService {
       const saved = await this.prisma.serviceCategory.create({
         data: {
           ...normalized,
+          name: normalized.name,
           slug,
         },
       });
@@ -630,7 +663,10 @@ export class AdminService {
 
   async updateCategory(id: number, data: AdminCategoryInput) {
     const normalized = normalizeAdminCategoryInput(data);
-    const updateData: any = { ...normalized };
+    const updateData = {
+      ...normalized,
+      slug: normalized.name ? this.slugify(normalized.name) : undefined,
+    };
 
     if (normalized.name) {
       updateData.slug = this.slugify(normalized.name);
@@ -698,6 +734,8 @@ export class AdminService {
       const saved = await this.prisma.service.create({
         data: {
           ...normalized,
+          name: normalized.name,
+          serviceCategoryId: normalized.serviceCategoryId,
           slug: this.slugify(normalized.name),
         },
       });
@@ -715,7 +753,10 @@ export class AdminService {
       await this.ensureCategoryExists(normalized.serviceCategoryId);
     }
 
-    const updateData: any = { ...normalized };
+    const updateData = {
+      ...normalized,
+      slug: normalized.name ? this.slugify(normalized.name) : undefined,
+    };
     if (normalized.name) {
       updateData.slug = this.slugify(normalized.name);
     }
@@ -788,14 +829,14 @@ export class AdminService {
   }
 
   async getServiceApplication(id: number) {
-    const userService = (await this.prisma.userService.findUniqueOrThrow({
+    const userService = await this.prisma.userService.findUniqueOrThrow({
       where: { id },
       include: {
         user: true,
         service: { include: { category: true } },
         accountant: true,
       },
-    })) as any;
+    });
 
     await this.userServicesService.populateRequestDocuments(userService);
     await this.userServicesService.populateLatestPayments(userService);
@@ -815,15 +856,18 @@ export class AdminService {
 
     // Send finalized notification if marked completed/approved
     if (data.status === 'completed' || data.status === 'approved') {
-      const userService = (await this.prisma.userService.findUnique({
+      const userService = await this.prisma.userService.findUnique({
         where: { id },
         include: { user: true, service: true },
-      })) as any;
+      });
       if (userService?.user) {
         await this.notificationService
           .sendServiceFinalizedNotification(userService.user, userService)
-          .catch((err) =>
-            console.error('[AdminService] Notification error:', err),
+          .catch(() =>
+            Logger.error(
+              { event: 'admin_notification_failed' },
+              'AdminService',
+            ),
           );
       }
     }
@@ -835,9 +879,9 @@ export class AdminService {
     id = this.normalizeInteger(id, 'application_id');
     accountantId = this.normalizeInteger(accountantId, 'accountant_id');
 
-    const accountant = (await this.prisma.user.findFirst({
+    const accountant = await this.prisma.user.findFirst({
       where: { id: accountantId, role: 'accountant' },
-    })) as any;
+    });
     if (!accountant) throw new NotFoundException('Accountant not found');
 
     const result = await this.userServicesService.assignAccountantToService(
@@ -846,15 +890,15 @@ export class AdminService {
     );
 
     // Notify accountant
-    const userService = (await this.prisma.userService.findUnique({
+    const userService = await this.prisma.userService.findUnique({
       where: { id },
       include: { user: true, service: true },
-    })) as any;
+    });
     if (userService) {
       await this.notificationService
         .sendServiceAssignmentNotification(accountant, userService)
-        .catch((err) =>
-          console.error('[AdminService] Notification error:', err),
+        .catch(() =>
+          Logger.error({ event: 'admin_notification_failed' }, 'AdminService'),
         );
     }
 
@@ -886,7 +930,7 @@ export class AdminService {
       throw new BadRequestException('Corrected document is required');
     }
 
-    const document = (await this.prisma.serviceRequestDocument.findFirst({
+    const document = await this.prisma.serviceRequestDocument.findFirst({
       where: {
         id: docId,
         userServiceId: applicationId,
@@ -894,7 +938,7 @@ export class AdminService {
       include: {
         uploadedBy: true,
       },
-    })) as any;
+    });
 
     if (!document) {
       throw new NotFoundException('Document not found');
@@ -953,13 +997,13 @@ export class AdminService {
   // ─── Details & Stats ──────────────────────────────────────────────────────
 
   async getRegionalManagerDetails(id: number) {
-    const rm = (await this.prisma.user.findFirstOrThrow({
+    const rm = await this.prisma.user.findFirstOrThrow({
       where: { id, role: 'regional_manager' },
       include: { assignedUsers: { include: { accountant: true } } },
-    })) as any;
+    });
 
     const managedUserIds = Array.isArray(rm.assignedUsers)
-      ? rm.assignedUsers.map((u: any) => u.id)
+      ? rm.assignedUsers.map((u) => u.id)
       : [];
 
     const activeServicesCount =
@@ -985,21 +1029,26 @@ export class AdminService {
           })
         : { _sum: { amount: 0 } };
 
-    rm.active_services_count = activeServicesCount;
-    rm.total_revenue = Number(totalRevenueResult._sum.amount ?? 0);
-    rm.performance_score = this.calculateRmPerformanceScore(
-      rm.assignedUsers.length,
-      0,
-    );
-
-    return rm;
+    return {
+      ...withoutPassword(rm),
+      assignedUsers: rm.assignedUsers.map((user) => ({
+        ...withoutPassword(user),
+        accountant: user.accountant ? withoutPassword(user.accountant) : null,
+      })),
+      active_services_count: activeServicesCount,
+      total_revenue: Number(totalRevenueResult._sum.amount ?? 0),
+      performance_score: this.calculateRmPerformanceScore(
+        rm.assignedUsers.length,
+        0,
+      ),
+    };
   }
 
   async getAccountantDetails(id: number) {
-    const accountant = (await this.prisma.user.findFirstOrThrow({
+    const accountant = await this.prisma.user.findFirstOrThrow({
       where: { id, role: 'accountant' },
       include: { assignedAccountants: { include: { regionalManager: true } } },
-    })) as any;
+    });
 
     const services = await this.prisma.userService.findMany({
       where: {
@@ -1022,21 +1071,36 @@ export class AdminService {
       _sum: { amount: true },
     });
 
-    accountant.services = services;
-    accountant.active_services_count = services.length;
-    accountant.total_revenue = Number(totalRevenueResult._sum.amount ?? 0);
-    accountant.completion_rate =
-      this.calculateAccountantCompletionRate(services);
-    accountant.performance_score = this.calculateAccountantPerformanceScore(
-      services.length,
-      accountant.completion_rate,
-    );
-
-    return accountant;
+    const completionRate = this.calculateAccountantCompletionRate(services);
+    return {
+      ...withoutPassword(accountant),
+      assignedAccountants: accountant.assignedAccountants.map((user) => ({
+        ...withoutPassword(user),
+        regionalManager: user.regionalManager
+          ? withoutPassword(user.regionalManager)
+          : null,
+      })),
+      services: services.map((service) => ({
+        ...service,
+        user: {
+          ...withoutPassword(service.user),
+          regionalManager: service.user.regionalManager
+            ? withoutPassword(service.user.regionalManager)
+            : null,
+        },
+      })),
+      active_services_count: services.length,
+      total_revenue: Number(totalRevenueResult._sum.amount ?? 0),
+      completion_rate: completionRate,
+      performance_score: this.calculateAccountantPerformanceScore(
+        services.length,
+        completionRate,
+      ),
+    };
   }
 
   async getUserDetails(id: number) {
-    return this.prisma.user.findUniqueOrThrow({
+    const user = await this.prisma.user.findUniqueOrThrow({
       where: { id },
       include: {
         regionalManager: true,
@@ -1045,6 +1109,15 @@ export class AdminService {
         assignedAccountants: true,
       },
     });
+    return {
+      ...withoutPassword(user),
+      regionalManager: user.regionalManager
+        ? withoutPassword(user.regionalManager)
+        : null,
+      accountant: user.accountant ? withoutPassword(user.accountant) : null,
+      assignedUsers: user.assignedUsers.map(withoutPassword),
+      assignedAccountants: user.assignedAccountants.map(withoutPassword),
+    };
   }
 
   // ─── Private Helpers ──────────────────────────────────────────────────────
@@ -1061,7 +1134,9 @@ export class AdminService {
     return 'Inactive';
   }
 
-  private calculateAccountantCompletionRate(services: any[]) {
+  private calculateAccountantCompletionRate(
+    services: Pick<UserService, 'status'>[],
+  ) {
     if (services.length === 0) return 0;
     const completed = services.filter((s) => s.status === 'completed').length;
     return Math.round((completed / services.length) * 100);
@@ -1175,8 +1250,8 @@ export class AdminService {
     );
   }
 
-  private isConstraintError(error: any) {
-    const message = String(error.message || '').toLowerCase();
+  private isConstraintError(error: unknown) {
+    const message = (error instanceof Error ? error.message : '').toLowerCase();
 
     return (
       message.includes('duplicate') ||

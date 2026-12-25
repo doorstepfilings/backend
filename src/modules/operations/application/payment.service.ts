@@ -3,10 +3,19 @@ import {
   BadRequestException,
   NotFoundException,
   Logger,
+  InternalServerErrorException,
+  NotImplementedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Prisma } from '@prisma/client';
+import {
+  Prisma,
+  type Payment,
+  type Service,
+  type User,
+  type UserService,
+} from '@prisma/client';
 import { PrismaService } from '../../../shared/services/prisma.service';
+import { resolvePaymentServiceIds } from './payment-service-ids';
 import { UniqueIDGenerator } from '../../../shared/utils/unique-id.generator';
 import { NotificationService } from '../../communication/notification.service';
 import { PdfService } from '../../../shared/services/pdf.service';
@@ -30,6 +39,26 @@ export type VerifyPaymentPayload = {
   razorpay_payment_id: string;
   razorpay_signature: string;
 };
+
+type RelatedService = UserService & { service?: Service | null };
+type PaymentRecord = Payment & {
+  user?: User | null;
+  userService?: RelatedService | null;
+};
+
+function jsonObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+function paymentNotes(value: Prisma.JsonValue): Prisma.JsonObject {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value
+    : {};
+}
+function textValue(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
 
 type PaymentOrderItemResource = {
   application_unique_id: string | null;
@@ -125,7 +154,7 @@ export class PaymentService {
         currency: 'INR',
         notes: {
           user_service_id: userService.id,
-        } as any,
+        },
         paymentProviderOrderId: order.id,
         paymentProviderStatus: 'created',
         paymentProviderTransactionId: null,
@@ -166,9 +195,10 @@ export class PaymentService {
         payment_id: payment.id, // Internal payment record ID
         service_ids: [String(userService.id)],
       };
-    } catch (error) {
+    } catch {
+      this.logger.warn({ event: 'payment_order_creation_failed' });
       throw new BadRequestException(
-        'Failed to create Razorpay order: ' + error.message,
+        'Unable to create payment order. Please retry or contact support.',
       );
     }
   }
@@ -225,7 +255,7 @@ export class PaymentService {
           cart_item_ids: items.map((item) => item.id),
           items_count: items.length,
           user_id: userId,
-        } as any,
+        },
         paymentProviderOrderId: order.id,
         paymentProviderStatus: 'created',
         paymentProviderTransactionId: null,
@@ -262,9 +292,10 @@ export class PaymentService {
         payment_id: payment.id, // Internal payment record ID
         service_ids: items.map((item) => String(item.id)),
       };
-    } catch (error) {
+    } catch {
+      this.logger.warn({ event: 'payment_order_creation_failed' });
       throw new BadRequestException(
-        'Failed to create cart order: ' + error.message,
+        'Unable to create cart payment order. Please retry or contact support.',
       );
     }
   }
@@ -275,10 +306,16 @@ export class PaymentService {
 
     const expectedSignature = crypto
       .createHmac('sha256', secret!)
-      .update(body.toString())
+      .update(body)
       .digest('hex');
 
-    if (expectedSignature !== payload.razorpay_signature) {
+    if (
+      !/^[a-f\d]{64}$/i.test(payload.razorpay_signature) ||
+      !crypto.timingSafeEqual(
+        Buffer.from(expectedSignature, 'hex'),
+        Buffer.from(payload.razorpay_signature, 'hex'),
+      )
+    ) {
       throw new BadRequestException('Invalid payment signature');
     }
 
@@ -312,9 +349,9 @@ export class PaymentService {
         paymentStatus: nextStatus,
         status: nextStatus,
         notes: {
-          ...((payment.notes as object) || {}),
+          ...paymentNotes(payment.notes),
           failure_reason: reason || 'User cancelled or gateway failure',
-        } as any,
+        },
       },
     });
 
@@ -324,10 +361,10 @@ export class PaymentService {
   }
 
   async processRefund(paymentId: number, reason?: string) {
-    const payment = (await this.prisma.payment.findUnique({
+    const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
       include: { userService: true },
-    })) as any;
+    });
 
     if (!payment) {
       throw new NotFoundException('Payment not found');
@@ -341,50 +378,11 @@ export class PaymentService {
       throw new BadRequestException('Only paid payments can be refunded');
     }
 
-    // Logic for triggering Razorpay refund could go here
-    // For now, we update internal status as per legacy parity
-
-    await this.prisma.payment.update({
-      where: { id: paymentId },
-      data: {
-        status: PAYMENT_STATUS.REFUNDED,
-        refundStatus: 'processed',
-        refundReason: reason || 'Customer requested refund',
-        refundAmount: payment.amount,
-      },
-    });
-
-    const cartItemIds = (payment.notes as any)?.cart_item_ids || [];
-    if (cartItemIds.length > 0) {
-      await this.prisma.userService.updateMany({
-        where: { id: { in: cartItemIds } },
-        data: { status: 'refunded' },
-      });
-    } else if (payment.userServiceId) {
-      await this.prisma.userService.update({
-        where: { id: payment.userServiceId },
-        data: { status: 'refunded' },
-      });
-    }
-
-    // Notify user about refund
-    const userService = payment.userServiceId
-      ? ((await this.prisma.userService.findUnique({
-          where: { id: payment.userServiceId },
-          include: { user: true },
-        })) as any)
-      : null;
-
-    if (userService?.user) {
-      await this.notificationService.sendRefundNotification(userService.user, {
-        refundAmount: Number(payment.amount || 0),
-        orderUniqueId: payment.orderUniqueId,
-        refundReason:
-          reason || payment.refundReason || 'Customer requested refund',
-      });
-    }
-
-    return payment;
+    // This legacy route never sent a provider refund. Never mark money refunded without verified evidence.
+    void reason;
+    throw new NotImplementedException(
+      'Automatic refunds are not enabled. Reconcile the refund with the payment provider.',
+    );
   }
 
   private calculateTotals(
@@ -416,27 +414,38 @@ export class PaymentService {
     )(options);
   }
 
-  async handleWebhookEvent(body: any, signature: string, rawBody?: string) {
+  async handleWebhookEvent(body: unknown, signature: string, rawBody?: string) {
     const secret = this.configService.get<string>('RAZORPAY_WEBHOOK_SECRET');
 
-    if (secret) {
-      const expectedSignature = crypto
-        .createHmac('sha256', secret)
-        .update(rawBody ?? JSON.stringify(body))
-        .digest('hex');
-
-      if (signature !== expectedSignature) {
-        throw new BadRequestException('Invalid webhook signature');
-      }
+    if (!secret) {
+      throw new InternalServerErrorException(
+        'Payment webhook verification is not configured',
+      );
     }
 
-    const event = body?.event as string | undefined;
-    this.logger.log(`Razorpay webhook received: ${event}`);
+    if (!rawBody || !/^[a-f\d]{64}$/i.test(signature ?? '')) {
+      throw new BadRequestException('Invalid webhook signature');
+    }
+
+    const expectedSignature = crypto
+      .createHmac('sha256', secret)
+      .update(rawBody)
+      .digest();
+    const receivedSignature = Buffer.from(signature, 'hex');
+
+    if (!crypto.timingSafeEqual(receivedSignature, expectedSignature)) {
+      throw new BadRequestException('Invalid webhook signature');
+    }
+
+    const envelope = jsonObject(body);
+    const payload = jsonObject(envelope.payload);
+    const event = textValue(envelope.event);
+    this.logger.log({ event: 'payment_webhook_received' });
 
     if (event === 'payment.captured') {
-      const paymentEntity = body?.payload?.payment?.entity;
-      const razorpayOrderId: string | undefined = paymentEntity?.order_id;
-      const razorpayPaymentId: string | undefined = paymentEntity?.id;
+      const paymentEntity = jsonObject(jsonObject(payload.payment).entity);
+      const razorpayOrderId = textValue(paymentEntity.order_id);
+      const razorpayPaymentId = textValue(paymentEntity.id);
 
       if (razorpayOrderId && razorpayPaymentId) {
         await this.captureAuthorizedPayment({
@@ -447,11 +456,11 @@ export class PaymentService {
     }
 
     if (event === 'payment.failed') {
-      const paymentEntity = body?.payload?.payment?.entity;
-      const razorpayOrderId: string | undefined = paymentEntity?.order_id;
+      const paymentEntity = jsonObject(jsonObject(payload.payment).entity);
+      const razorpayOrderId = textValue(paymentEntity.order_id);
       const failureReason =
-        paymentEntity?.error_description ||
-        paymentEntity?.error_reason ||
+        textValue(paymentEntity.error_description) ||
+        textValue(paymentEntity.error_reason) ||
         'Payment failed at gateway';
 
       if (razorpayOrderId) {
@@ -460,8 +469,8 @@ export class PaymentService {
     }
 
     if (event === 'refund.processed') {
-      const refundEntity = body?.payload?.refund?.entity;
-      const razorpayPaymentId: string | undefined = refundEntity?.payment_id;
+      const refundEntity = jsonObject(jsonObject(payload.refund).entity);
+      const razorpayPaymentId = textValue(refundEntity.payment_id);
 
       if (razorpayPaymentId) {
         const payment = await this.prisma.payment.findFirst({
@@ -475,7 +484,7 @@ export class PaymentService {
             where: { id: payment.id },
             data: {
               refundStatus: 'processed',
-              refundId: refundEntity?.id,
+              refundId: textValue(refundEntity.id),
             },
           });
         }
@@ -508,10 +517,7 @@ export class PaymentService {
       throw new NotFoundException('Payment record not found');
     }
 
-    if (
-      payment.paymentProviderOrderId &&
-      payment.paymentProviderOrderId !== params.razorpayOrderId
-    ) {
+    if (payment.paymentProviderOrderId !== params.razorpayOrderId) {
       throw new BadRequestException(
         'Razorpay order does not match the stored payment record',
       );
@@ -571,14 +577,16 @@ export class PaymentService {
       });
     }
 
-    const hydratedPayment = (await this.prisma.payment.findUnique({
+    const hydratedPayment = await this.prisma.payment.findUnique({
       where: { id: payment.id },
       include: {
         user: true,
         userService: { include: { service: true } },
       },
-    })) as any;
+    });
 
+    if (!hydratedPayment)
+      throw new NotFoundException('Payment no longer exists');
     await this.syncRelatedUserServicesAfterSuccessfulPayment(hydratedPayment);
 
     if (transitionedToPaid.count > 0) {
@@ -609,17 +617,19 @@ export class PaymentService {
         paymentStatus: nextStatus,
         status: nextStatus,
         notes: {
-          ...((payment.notes as object) || {}),
+          ...paymentNotes(payment.notes),
           failure_reason: reason || 'User cancelled or gateway failure',
-        } as any,
+        },
       },
     });
 
     await this.syncRelatedUserServicesAfterFailedPayment(payment, nextStatus);
   }
 
-  private async syncRelatedUserServicesAfterSuccessfulPayment(payment: any) {
-    const serviceIds = this.resolvePaymentServiceIds(payment);
+  private async syncRelatedUserServicesAfterSuccessfulPayment(
+    payment: PaymentRecord,
+  ) {
+    const serviceIds = resolvePaymentServiceIds(payment);
 
     if (serviceIds.length === 0) {
       return;
@@ -628,6 +638,7 @@ export class PaymentService {
     await this.prisma.userService.updateMany({
       where: {
         id: { in: serviceIds },
+        userId: payment.userId,
         OR: [
           {
             paymentStatus: {
@@ -649,24 +660,25 @@ export class PaymentService {
   }
 
   private async syncRelatedUserServicesAfterFailedPayment(
-    payment: any,
+    payment: PaymentRecord,
     nextStatus: string,
   ) {
-    const serviceIds = this.resolvePaymentServiceIds(payment);
+    const serviceIds = resolvePaymentServiceIds(payment);
 
     if (serviceIds.length === 0) {
       return;
     }
 
-    const cartItemIds = Array.isArray((payment.notes as any)?.cart_item_ids)
-      ? (payment.notes as any).cart_item_ids
-      : [];
+    const cartItemIds = paymentNotes(payment.notes).cart_item_ids;
     const nextServiceStatus =
-      cartItemIds.length > 0 ? 'in_cart' : USER_SERVICE_PAYMENT_PENDING_STATUS;
+      Array.isArray(cartItemIds) && cartItemIds.length > 0
+        ? 'in_cart'
+        : USER_SERVICE_PAYMENT_PENDING_STATUS;
 
     await this.prisma.userService.updateMany({
       where: {
         id: { in: serviceIds },
+        userId: payment.userId,
         paymentStatus: {
           notIn: getPaidPaymentStatusValues(),
         },
@@ -678,28 +690,23 @@ export class PaymentService {
     });
   }
 
-  private buildPaymentVerificationResponse(payment: any) {
+  private buildPaymentVerificationResponse(payment: PaymentRecord) {
     return {
       invoice_unique_id: payment.invoiceUniqueId,
       order_unique_id: payment.orderUniqueId,
       payment_id: payment.id,
-      service_ids: this.resolvePaymentServiceIds(payment).map(String),
+      service_ids: resolvePaymentServiceIds(payment).map(String),
       success: true,
     };
   }
 
-  private queuePaymentSuccessNotification(payment: any) {
-    void this.sendPaymentSuccessNotification(payment).catch((error) => {
-      this.logger.error(
-        `Failed to complete async payment success follow-up for payment ${
-          payment?.id ?? 'unknown'
-        }: ${(error as Error).message}`,
-        (error as Error).stack,
-      );
+  private queuePaymentSuccessNotification(payment: PaymentRecord) {
+    void this.sendPaymentSuccessNotification(payment).catch(() => {
+      this.logger.error({ event: 'payment_followup_failed' });
     });
   }
 
-  private async sendPaymentSuccessNotification(payment: any) {
+  private async sendPaymentSuccessNotification(payment: PaymentRecord) {
     const user = payment?.user;
 
     if (!user) {
@@ -724,12 +731,8 @@ export class PaymentService {
         contentType: 'application/pdf',
         filename: `invoice_${payment.invoiceUniqueId ?? payment.id}.pdf`,
       };
-    } catch (error) {
-      this.logger.warn(
-        `Failed to generate invoice PDF for payment ${payment.id}: ${
-          (error as Error).message
-        }`,
-      );
+    } catch {
+      this.logger.warn({ event: 'payment_invoice_generation_failed' });
     }
 
     try {
@@ -743,18 +746,13 @@ export class PaymentService {
         serviceName,
         invoiceAttachment ? { attachments: [invoiceAttachment] } : {},
       );
-    } catch (error) {
-      this.logger.error(
-        `Failed to send payment success email for payment ${payment.id}: ${
-          (error as Error).message
-        }`,
-        (error as Error).stack,
-      );
+    } catch {
+      this.logger.error({ event: 'payment_notification_failed' });
     }
   }
 
   async myOrders(userId: number): Promise<PaymentOrderResource[]> {
-    const payments = (await this.prisma.payment.findMany({
+    const payments = await this.prisma.payment.findMany({
       where: {
         OR: [
           {
@@ -777,20 +775,20 @@ export class PaymentService {
       },
       include: { userService: { include: { service: true } } },
       orderBy: { createdAt: 'desc' },
-    })) as any[];
+    });
 
     const allServiceIds = [
       ...new Set(
-        payments.flatMap((payment) => this.resolvePaymentServiceIds(payment)),
+        payments.flatMap((payment) => resolvePaymentServiceIds(payment)),
       ),
     ];
 
     const relatedServices =
       allServiceIds.length > 0
-        ? ((await this.prisma.userService.findMany({
-            where: { id: { in: allServiceIds } },
+        ? await this.prisma.userService.findMany({
+            where: { id: { in: allServiceIds }, userId },
             include: { service: true },
-          })) as any[])
+          })
         : [];
 
     const servicesById = new Map(
@@ -803,10 +801,10 @@ export class PaymentService {
   }
 
   async downloadInvoice(userId: number, paymentId: number): Promise<Buffer> {
-    const payment = (await this.prisma.payment.findFirst({
+    const payment = await this.prisma.payment.findFirst({
       where: { id: paymentId, userId },
       include: { userService: { include: { service: true } }, user: true },
-    })) as any;
+    });
 
     if (!payment) {
       throw new NotFoundException('Payment not found');
@@ -821,14 +819,13 @@ export class PaymentService {
     return this.generateInvoicePdfForPayment(payment);
   }
 
-  private async generateInvoicePdfForPayment(payment: any) {
+  private async generateInvoicePdfForPayment(payment: PaymentRecord) {
     const context = await this.buildInvoiceContext(payment);
     return this.pdfService.generatePdf('invoice', context);
   }
 
-  private async buildInvoiceContext(payment: any) {
+  private async buildInvoiceContext(payment: PaymentRecord) {
     const orderedServices = await this.resolveRelatedUserServices(payment);
-    const relatedServiceIds = this.resolvePaymentServiceIds(payment);
 
     const services =
       orderedServices.length > 0
@@ -838,7 +835,7 @@ export class PaymentService {
             return {
               index: index + 1,
               name: service.service?.name || 'Service',
-              plan: (service.formData as any)?.pricing_plan || '',
+              plan: textValue(jsonObject(service.formData).pricing_plan) || '',
               basePrice: totals.baseAmount,
               gstAmount: totals.gstAmount,
               totalAmount: totals.grandTotal,
@@ -908,29 +905,18 @@ export class PaymentService {
     return context;
   }
 
-  private resolvePaymentServiceIds(payment: any) {
-    const cartItemIds = Array.isArray((payment.notes as any)?.cart_item_ids)
-      ? (payment.notes as any).cart_item_ids
-      : [];
-    const serviceIds = [...cartItemIds, payment.userServiceId].filter(
-      (value): value is number => Number.isInteger(Number(value)),
-    );
-
-    return [...new Set(serviceIds.map((value) => Number(value)))];
-  }
-
-  private isPaymentSettled(payment: any) {
+  private isPaymentSettled(payment: PaymentRecord) {
     return isSettledPaymentRecord(payment);
   }
 
-  private async resolveRelatedUserServices(payment: any) {
-    const relatedServiceIds = this.resolvePaymentServiceIds(payment);
+  private async resolveRelatedUserServices(payment: PaymentRecord) {
+    const relatedServiceIds = resolvePaymentServiceIds(payment);
     const relatedServices =
       relatedServiceIds.length > 0
-        ? ((await this.prisma.userService.findMany({
-            where: { id: { in: relatedServiceIds } },
+        ? await this.prisma.userService.findMany({
+            where: { id: { in: relatedServiceIds }, userId: payment.userId },
             include: { service: true },
-          })) as any[])
+          })
         : [];
     const relatedServicesById = new Map(
       relatedServices.map((service) => [service.id, service]),
@@ -941,6 +927,7 @@ export class PaymentService {
         if (
           payment.userService &&
           payment.userService.id === serviceId &&
+          payment.userService.userId === payment.userId &&
           payment.userService.service
         ) {
           return payment.userService;
@@ -948,10 +935,10 @@ export class PaymentService {
 
         return relatedServicesById.get(serviceId) ?? null;
       })
-      .filter((service): service is any => service !== null);
+      .filter((service): service is RelatedService => service !== null);
   }
 
-  private buildPurchasedServicesLabel(services: any[]) {
+  private buildPurchasedServicesLabel(services: RelatedService[]) {
     const serviceNames = services
       .map((service) => service.service?.name?.trim())
       .filter((name): name is string => Boolean(name));
@@ -972,14 +959,15 @@ export class PaymentService {
   }
 
   private toPaymentOrderResource(
-    payment: any,
-    servicesById: Map<number, any>,
+    payment: PaymentRecord,
+    servicesById: Map<number, RelatedService>,
   ): PaymentOrderResource {
-    const services = this.resolvePaymentServiceIds(payment)
+    const services = resolvePaymentServiceIds(payment)
       .map((serviceId) => {
         if (
           payment.userService &&
           payment.userService.id === serviceId &&
+          payment.userService.userId === payment.userId &&
           payment.userService.service
         ) {
           return payment.userService;
@@ -987,7 +975,7 @@ export class PaymentService {
 
         return servicesById.get(serviceId) ?? null;
       })
-      .filter((service): service is any => service !== null);
+      .filter((service): service is RelatedService => service !== null);
 
     const subtotalFromServices = services.reduce(
       (sum, service) => sum + Number(service.amount || 0),

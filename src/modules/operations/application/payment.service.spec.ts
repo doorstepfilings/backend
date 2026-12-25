@@ -493,6 +493,9 @@ describe('PaymentService', () => {
     ]);
 
     const result = await service.myOrders(5);
+    expect(prismaMock.userService.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ userId: 5 }) }),
+    );
 
     expect(prismaMock.payment.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -613,5 +616,40 @@ describe('PaymentService', () => {
         razorpay_signature: 'invalid',
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects webhook events when signature verification is not configured', async () => {
+    (configService.get as jest.Mock).mockReturnValue(undefined);
+
+    await expect(
+      service.handleWebhookEvent({ event: 'payment.captured' }, 'a'.repeat(64), '{}'),
+    ).rejects.toThrow('Payment webhook verification is not configured');
+  });
+
+  it('verifies webhook signatures against the raw request body', async () => {
+    const rawBody = '{"event":"unknown"}';
+    const signature = crypto
+      .createHmac('sha256', 'webhook_secret')
+      .update(rawBody)
+      .digest('hex');
+
+    await expect(
+      service.handleWebhookEvent({ event: 'unknown' }, signature, rawBody),
+    ).resolves.toEqual({ status: 'ok' });
+  });
+
+  it('does not mark an unexecuted gateway refund as successful', async () => {
+    prismaMock.payment.findUnique.mockResolvedValue({
+      id: 7,
+      userId: 1,
+      status: PAYMENT_STATUS.PAID,
+      paymentStatus: PAYMENT_STATUS.PAID,
+      paymentProviderTransactionId: 'synthetic_payment',
+    });
+
+    await expect(service.processRefund(7)).rejects.toMatchObject({ status: 501 });
+    expect(prismaMock.payment.update).not.toHaveBeenCalled();
+    expect(prismaMock.userService.updateMany).not.toHaveBeenCalled();
+    expect(notificationService.sendRefundNotification).not.toHaveBeenCalled();
   });
 });

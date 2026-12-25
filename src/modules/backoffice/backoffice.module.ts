@@ -8,10 +8,8 @@ import { AccountantController } from './presentation/http/accountant.controller'
 import { AccountantService } from './application/accountant.service';
 
 @Module({
-    imports: [
-        OperationsModule,
-    ],
-    controllers: [AdminController, RMController, AccountantController],
-    providers: [AdminService, RMService, AccountantService],
+  imports: [OperationsModule],
+  controllers: [AdminController, RMController, AccountantController],
+  providers: [AdminService, RMService, AccountantService],
 })
 export class BackofficeModule {}

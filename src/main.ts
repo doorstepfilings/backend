@@ -1,22 +1,35 @@
-import { ValidationPipe } from '@nestjs/common';
+import { ConsoleLogger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import type { AppEnvironment } from './config/environment';
+import { ObserveInstrument, isObserveEnabled } from './config/observe.config';
 import { ApiExceptionFilter } from './shared/http/api-exception.filter';
+import { isPrivateServiceStorageRequest } from './shared/http/private-service-document-path';
+import {
+  createHttpRequestLogger,
+  REQUEST_ID_HEADER,
+} from './shared/http/http-request-logger';
 import {
   buildStorageRoots,
   resolveStorageFilePath,
 } from './shared/http/storage-file-resolver';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
+    logger: new ConsoleLogger({ json: true }),
     rawBody: true,
+    ...(isObserveEnabled() ? { instrument: ObserveInstrument } : {}),
   });
+  app.enableShutdownHooks();
+  // Official individual-return schedules can exceed Express's 100 KB default.
+  app.use(createHttpRequestLogger());
+  app.useBodyParser('json', { limit: '3mb' });
   const configService = app.get(ConfigService);
   const appEnvironment = configService.getOrThrow<AppEnvironment>('app');
   const storageRoots = buildStorageRoots(
@@ -29,7 +42,18 @@ async function bootstrap() {
 
   const httpAdapter = app.getHttpAdapter().getInstance();
 
-  // Preserve access to documents that still live in the old Laravel storage.
+  // Protect service uploads before both the legacy resolver and Nest static serving.
+  httpAdapter.use(
+    (request: Request, response: Response, next: NextFunction) => {
+      if (isPrivateServiceStorageRequest(request.path)) {
+        response.status(404).end();
+        return;
+      }
+      next();
+    },
+  );
+
+  // Preserve access to approved public assets in old Laravel storage.
   httpAdapter.use(
     '/storage',
     (request: Request, response: Response, next: NextFunction) => {
@@ -60,6 +84,7 @@ async function bootstrap() {
   app.enableCors({
     origin: [appEnvironment.frontendUrl],
     credentials: true,
+    exposedHeaders: [REQUEST_ID_HEADER],
   });
   app.useGlobalPipes(
     new ValidationPipe({

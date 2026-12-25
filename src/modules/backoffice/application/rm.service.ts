@@ -1,4 +1,5 @@
-import { Injectable, UnauthorizedException, NotFoundException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../shared/services/prisma.service';
 import { toUserResource } from '../../identity/application/identity.mapper';
 import { toUserServiceResource } from '../../operations/application/operations.mapper';
@@ -43,9 +44,13 @@ export class RMService {
     });
   }
 
-    async assignAccountant(rmId: number, userId: number, accountantId: number | null) {
+  async assignAccountant(
+    rmId: number,
+    userId: number,
+    accountantId: number | null,
+  ) {
     const user = await this.prisma.user.findFirst({
-      where: { id: userId, rmId },
+      where: { id: userId, rmId, role: 'user' },
     });
 
     if (!user) {
@@ -53,9 +58,9 @@ export class RMService {
     }
 
     if (accountantId) {
-      const accountant = (await this.prisma.user.findFirst({
+      const accountant = await this.prisma.user.findFirst({
         where: { id: accountantId, role: 'accountant' },
-      })) as any;
+      });
       if (!accountant) {
         throw new NotFoundException('Accountant not found');
       }
@@ -75,8 +80,10 @@ export class RMService {
       });
 
       await this.notificationService
-        .sendAccountantAssignmentNotification(accountant, user as any)
-        .catch((err) => console.error('[RMService] Notification error:', err));
+        .sendAccountantAssignmentNotification(accountant, user)
+        .catch(() =>
+          Logger.error({ event: 'rm_notification_failed' }, 'RMService'),
+        );
 
       const updatedUser = await this.prisma.user.update({
         where: { id: userId },
@@ -115,7 +122,7 @@ export class RMService {
 
     if (userIds.length === 0) return [];
 
-    const services = (await this.prisma.userService.findMany({
+    const services = await this.prisma.userService.findMany({
       where: {
         userId: { in: userIds },
         paymentStatus: { in: getPaidPaymentStatusValues() },
@@ -127,7 +134,7 @@ export class RMService {
         accountant: true,
       },
       orderBy: { createdAt: 'desc' },
-    })) as any[];
+    });
 
     await this.userServicesService.populateRequestDocuments(services);
     await this.userServicesService.populateLatestPayments(services);

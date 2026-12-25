@@ -17,7 +17,9 @@ export class SlotsService {
     timeSlots.push('19:00');
 
     // Using raw query for JSON extraction and grouping
-    const results = await this.prisma.$queryRaw<any[]>`
+    const results = await this.prisma.$queryRaw<
+      { scheduled_time: string | null; count: bigint }[]
+    >`
             SELECT 
                 form_data->>'scheduled_time' as scheduled_time,
                 COUNT(*) as count
@@ -29,7 +31,8 @@ export class SlotsService {
         `;
 
     const bookingsMap = results.reduce<Record<string, number>>((acc, curr) => {
-      acc[curr.scheduled_time] = Number(curr.count);
+      if (curr.scheduled_time !== null)
+        acc[curr.scheduled_time] = Number(curr.count);
       return acc;
     }, {});
 

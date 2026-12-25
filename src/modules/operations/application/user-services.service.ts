@@ -1,11 +1,17 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, type Payment } from '@prisma/client';
 import { PrismaService } from '../../../shared/services/prisma.service';
-import { toUserServiceResource } from './operations.mapper';
+import { resolvePaymentServiceIds } from './payment-service-ids';
+import {
+  toUserServiceResource,
+  type UserServiceRecord,
+  type RequestDocumentRecord,
+} from './operations.mapper';
 import { buildAdminApplicationWhere } from './user-service-status';
 import {
   getPaidPaymentStatusValues,
@@ -55,11 +61,11 @@ export class UserServicesService {
     private readonly prisma: PrismaService,
     private readonly slotsService: SlotsService,
     private readonly documentUploadService: DocumentUploadService,
-  ) { }
+  ) {}
 
   async getMyServices(userId: number) {
     // Keep newly added cart and payment-pending services visible to the user.
-    const services = (await this.prisma.userService.findMany({
+    const services = await this.prisma.userService.findMany({
       where: {
         userId,
       },
@@ -81,7 +87,7 @@ export class UserServicesService {
       orderBy: {
         createdAt: 'desc',
       },
-    })) as any[];
+    });
 
     await this.populateRequestDocuments(services);
     await this.populateLatestPayments(services);
@@ -179,7 +185,7 @@ export class UserServicesService {
         data: {
           status: USER_SERVICE_PAYMENT_PENDING_STATUS,
           paymentStatus: PAYMENT_STATUS.CREATED,
-          formData: formData as any,
+          formData: formData,
           notes: dto.notes || null,
           amount,
           accountantId: userService.accountantId ?? user.accountantId,
@@ -193,7 +199,7 @@ export class UserServicesService {
           accountantId: user.accountantId,
           status: USER_SERVICE_PAYMENT_PENDING_STATUS,
           paymentStatus: PAYMENT_STATUS.CREATED,
-          formData: formData as any,
+          formData: formData,
           notes: dto.notes || null,
           amount,
         },
@@ -204,7 +210,12 @@ export class UserServicesService {
       await this.documentUploadService.uploadDocuments(
         userService.id,
         userId,
-        files,
+        files.map((file) => ({
+          ...file,
+          documentType: 'client',
+          isFinal: false,
+          sourceDocumentId: undefined,
+        })),
       );
     }
 
@@ -220,13 +231,13 @@ export class UserServicesService {
       },
     });
 
-    const hydrated = (await this.prisma.userService.findUniqueOrThrow({
+    const hydrated = await this.prisma.userService.findUniqueOrThrow({
       where: { id: userService.id },
       include: {
         service: { include: { category: true, documents: true } },
         user: true,
       },
-    })) as any;
+    });
 
     await this.populateRequestDocuments(hydrated);
     await this.populateLatestPayments(hydrated);
@@ -263,7 +274,9 @@ export class UserServicesService {
     ];
 
     if (disallowedStatuses.includes(userService.status)) {
-      const statusLabel = UserServicesService.STATUS_LABELS[userService.status] || userService.status;
+      const statusLabel =
+        UserServicesService.STATUS_LABELS[userService.status] ||
+        userService.status;
       throw new BadRequestException(
         `You cannot upload documents while the application is in the '${statusLabel}' stage.`,
       );
@@ -272,16 +285,21 @@ export class UserServicesService {
     await this.documentUploadService.uploadDocuments(
       userService.id,
       userId,
-      files,
+      files.map((file) => ({
+        ...file,
+        documentType: 'client',
+        isFinal: false,
+        sourceDocumentId: undefined,
+      })),
     );
 
-    const refreshed = (await this.prisma.userService.findUniqueOrThrow({
+    const refreshed = await this.prisma.userService.findUniqueOrThrow({
       where: { id: userService.id },
       include: {
         service: { include: { category: true, documents: true } },
         user: true,
       },
-    })) as any;
+    });
 
     await this.populateRequestDocuments(refreshed);
     await this.populateLatestPayments(refreshed);
@@ -293,12 +311,12 @@ export class UserServicesService {
   }
 
   async deleteMyService(userId: number, userServiceId: number) {
-    const userService = (await this.prisma.userService.findUnique({
+    const userService = await this.prisma.userService.findUnique({
       where: { id: userServiceId, userId },
       include: {
         requestDocuments: true,
       },
-    })) as any;
+    });
 
     if (!userService) {
       throw new NotFoundException('Service request not found');
@@ -312,7 +330,9 @@ export class UserServicesService {
     ];
 
     if (!removableStatuses.includes(userService.status)) {
-      throw new BadRequestException('Only draft or newly submitted applications can be removed.');
+      throw new BadRequestException(
+        'Only draft or newly submitted applications can be removed.',
+      );
     }
 
     const payments = await this.prisma.payment.findMany({
@@ -324,13 +344,16 @@ export class UserServicesService {
     );
 
     if (hasCompletedPayment) {
-      throw new BadRequestException('You cannot remove a service application that has already been paid for.');
+      throw new BadRequestException(
+        'You cannot remove a service application that has already been paid for.',
+      );
     }
 
     for (const document of userService.requestDocuments ?? []) {
       await this.documentUploadService.deleteDocument(
         document.id,
         document.uploadedById,
+        userService.id,
       );
     }
 
@@ -357,13 +380,19 @@ export class UserServicesService {
     const lockedStatuses = ['approved', 'completed', 'rejected', 'cancelled'];
 
     if (lockedStatuses.includes(userService.status)) {
-      const statusLabel = UserServicesService.STATUS_LABELS[userService.status] || userService.status;
+      const statusLabel =
+        UserServicesService.STATUS_LABELS[userService.status] ||
+        userService.status;
       throw new BadRequestException(
         `Documents cannot be deleted while the application is in the '${statusLabel}' stage.`,
       );
     }
 
-    await this.documentUploadService.deleteDocument(docId, userId);
+    await this.documentUploadService.deleteDocument(
+      docId,
+      userId,
+      userServiceId,
+    );
 
     return true;
   }
@@ -377,7 +406,7 @@ export class UserServicesService {
       applicationDate,
       timezoneOffsetMinutes,
     );
-    const services = (await this.prisma.userService.findMany({
+    const services = await this.prisma.userService.findMany({
       where: {
         ...buildAdminApplicationWhere(status),
         ...(createdAt ? { createdAt } : {}),
@@ -393,7 +422,7 @@ export class UserServicesService {
         user: true,
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    })) as any[];
+    });
 
     await this.populateRequestDocuments(services);
     await this.populateLatestPayments(services);
@@ -454,15 +483,68 @@ export class UserServicesService {
     in_cart: ['applied', 'payment_pending', 'cancelled', 'draft'], // legacy
     payment_pending: ['paid', 'cancelled', 'applied'],
     paid: ['applied', 'document_collection', 'under_review', 'cancelled'],
-    applied: ['document_collection', 'under_review', 'completed', 'cancelled', 'rejected', 'approved'],
-    pending: ['applied', 'document_collection', 'under_review', 'cancelled', 'rejected', 'approved'], // legacy
-    document_collection: ['under_review', 'update_required', 'cancelled', 'approved'],
-    under_review: ['update_required', 'in_progress', 'document_collection', 'completed', 'cancelled', 'rejected', 'approved'],
-    update_required: ['under_review', 'document_collection', 'cancelled', 'approved'],
-    revision_requested: ['under_review', 'update_required', 'cancelled', 'approved'], // legacy
-    in_progress: ['under_review', 'completed', 'cancelled', 'rejected', 'update_required', 'approved'],
+    applied: [
+      'document_collection',
+      'under_review',
+      'completed',
+      'cancelled',
+      'rejected',
+      'approved',
+    ],
+    pending: [
+      'applied',
+      'document_collection',
+      'under_review',
+      'cancelled',
+      'rejected',
+      'approved',
+    ], // legacy
+    document_collection: [
+      'under_review',
+      'update_required',
+      'cancelled',
+      'approved',
+    ],
+    under_review: [
+      'update_required',
+      'in_progress',
+      'document_collection',
+      'completed',
+      'cancelled',
+      'rejected',
+      'approved',
+    ],
+    update_required: [
+      'under_review',
+      'document_collection',
+      'cancelled',
+      'approved',
+    ],
+    revision_requested: [
+      'under_review',
+      'update_required',
+      'cancelled',
+      'approved',
+    ], // legacy
+    in_progress: [
+      'under_review',
+      'completed',
+      'cancelled',
+      'rejected',
+      'update_required',
+      'approved',
+    ],
     processing: ['in_progress', 'completed', 'cancelled', 'approved'], // legacy
-    submitted_to_ca: ['under_review', 'in_progress', 'completed', 'applied', 'document_collection', 'update_required', 'cancelled', 'approved'], // legacy escape hatch
+    submitted_to_ca: [
+      'under_review',
+      'in_progress',
+      'completed',
+      'applied',
+      'document_collection',
+      'update_required',
+      'cancelled',
+      'approved',
+    ], // legacy escape hatch
     approved: ['completed', 'in_progress', 'under_review', 'update_required'],
     completed: ['approved', 'in_progress', 'under_review', 'update_required'],
     cancelled: ['applied', 'draft'],
@@ -503,11 +585,14 @@ export class UserServicesService {
     });
 
     if (!this.canTransitionTo(userService.status, data.status)) {
-      const currentLabel = UserServicesService.STATUS_LABELS[userService.status] || userService.status;
-      const nextLabel = UserServicesService.STATUS_LABELS[data.status] || data.status;
-      
+      const currentLabel =
+        UserServicesService.STATUS_LABELS[userService.status] ||
+        userService.status;
+      const nextLabel =
+        UserServicesService.STATUS_LABELS[data.status] || data.status;
+
       let friendlyMessage = `Cannot change application status from '${currentLabel}' to '${nextLabel}'.`;
-      
+
       if (userService.status === 'update_required') {
         friendlyMessage = `This application is currently waiting for client corrections. You cannot approve, complete, or process it until the client submits the requested updates.`;
       } else if (userService.status === 'completed') {
@@ -517,9 +602,13 @@ export class UserServicesService {
       } else if (userService.status === 'rejected') {
         friendlyMessage = `This application has been Rejected and cannot be updated.`;
       } else {
-        const allowedNext = UserServicesService.STATUS_FLOW[userService.status] || [];
-        const allowedLabels = allowedNext.map(status => `'${UserServicesService.STATUS_LABELS[status] || status}'`);
-        
+        const allowedNext =
+          UserServicesService.STATUS_FLOW[userService.status] || [];
+        const allowedLabels = allowedNext.map(
+          (status) =>
+            `'${UserServicesService.STATUS_LABELS[status] || status}'`,
+        );
+
         if (allowedLabels.length === 0) {
           friendlyMessage = `This application is currently in the '${currentLabel}' stage and cannot be moved to any other stage.`;
         } else if (allowedLabels.length === 1) {
@@ -532,7 +621,9 @@ export class UserServicesService {
       throw new BadRequestException(friendlyMessage);
     }
 
-    const updateData: any = { status: data.status };
+    const updateData: Prisma.UserServiceUncheckedUpdateInput = {
+      status: data.status,
+    };
     if (data.ca_notes) updateData.caNotes = data.ca_notes;
     if (data.update_note) updateData.updateNote = data.update_note;
     if (data.rejection_reason)
@@ -546,7 +637,17 @@ export class UserServicesService {
           'A final certificate or document must be uploaded before the application can be approved.',
         );
       }
-    } else if (['in_progress', 'under_review', 'update_required', 'document_collection', 'applied', 'pending', 'revision_requested'].includes(data.status)) {
+    } else if (
+      [
+        'in_progress',
+        'under_review',
+        'update_required',
+        'document_collection',
+        'applied',
+        'pending',
+        'revision_requested',
+      ].includes(data.status)
+    ) {
       updateData.verified = false;
     }
 
@@ -555,14 +656,14 @@ export class UserServicesService {
       data: updateData,
     });
 
-    const hydrated = (await this.prisma.userService.findUniqueOrThrow({
+    const hydrated = await this.prisma.userService.findUniqueOrThrow({
       where: { id },
       include: {
         service: { include: { category: true, documents: true } },
         user: true,
         accountant: true,
       },
-    })) as any;
+    });
 
     await this.populateRequestDocuments(hydrated);
     await this.populateLatestPayments(hydrated);
@@ -577,19 +678,19 @@ export class UserServicesService {
     status: 'verified' | 'rejected',
     notes?: string,
   ) {
-    const userService = (await this.prisma.userService.findUniqueOrThrow({
+    const userService = await this.prisma.userService.findUniqueOrThrow({
       where: { id: userServiceId },
       include: {
         service: { include: { category: true } },
         user: true,
         accountant: true,
       },
-    })) as any;
+    });
 
-    const document = (await this.prisma.serviceRequestDocument.findFirst({
+    const document = await this.prisma.serviceRequestDocument.findFirst({
       where: { id: docId, userServiceId },
       include: { uploadedBy: true },
-    })) as any;
+    });
     if (!document) {
       throw new NotFoundException('Document not found in this request');
     }
@@ -610,9 +711,7 @@ export class UserServicesService {
       ['approved', 'verified'].includes(documentStatus);
 
     if (isApprovedClientDelivery) {
-      throw new BadRequestException(
-        'Client-approved documents are read-only',
-      );
+      throw new BadRequestException('Client-approved documents are read-only');
     }
 
     await this.prisma.serviceRequestDocument.update({
@@ -631,7 +730,6 @@ export class UserServicesService {
       });
     }
 
-    userService.requestDocuments = [document];
     await this.populateRequestDocuments(userService);
     await this.populateLatestPayments(userService);
 
@@ -644,23 +742,23 @@ export class UserServicesService {
     docId: number,
     data: ClientDocumentApprovalInput,
   ) {
-    const userService = (await this.prisma.userService.findFirst({
+    const userService = await this.prisma.userService.findFirst({
       where: { id: userServiceId, userId },
       include: {
         service: { include: { category: true, documents: true } },
         user: true,
         accountant: true,
       },
-    })) as any;
+    });
 
     if (!userService) {
       throw new NotFoundException('Service request not found');
     }
 
-    const document = (await this.prisma.serviceRequestDocument.findFirst({
+    const document = await this.prisma.serviceRequestDocument.findFirst({
       where: { id: docId, userServiceId },
       include: { uploadedBy: true },
-    })) as any;
+    });
 
     if (!document) {
       throw new NotFoundException('Document not found in this request');
@@ -701,14 +799,14 @@ export class UserServicesService {
       },
     });
 
-    const refreshed = (await this.prisma.userService.findUniqueOrThrow({
+    const refreshed = await this.prisma.userService.findUniqueOrThrow({
       where: { id: userServiceId },
       include: {
         service: { include: { category: true, documents: true } },
         user: true,
         accountant: true,
       },
-    })) as any;
+    });
 
     await this.populateRequestDocuments(refreshed);
     await this.populateLatestPayments(refreshed);
@@ -774,14 +872,14 @@ export class UserServicesService {
       data: { verified },
     });
 
-    const hydrated = (await this.prisma.userService.findUniqueOrThrow({
+    const hydrated = await this.prisma.userService.findUniqueOrThrow({
       where: { id },
       include: {
         service: { include: { category: true } },
         user: true,
         accountant: true,
       },
-    })) as any;
+    });
 
     await this.populateRequestDocuments(hydrated);
     await this.populateLatestPayments(hydrated);
@@ -790,7 +888,7 @@ export class UserServicesService {
   }
 
   async getAccountantServices(accountantId: number) {
-    return (await this.prisma.userService.findMany({
+    return await this.prisma.userService.findMany({
       where: {
         accountantId,
         paymentStatus: {
@@ -803,12 +901,12 @@ export class UserServicesService {
         user: true,
       },
       orderBy: { createdAt: 'desc' },
-    })) as any[];
+    });
   }
 
   async getRmServices(rmId: number) {
     // Logic to get services for users connected to this RM
-    return (await this.prisma.userService.findMany({
+    return await this.prisma.userService.findMany({
       where: {
         paymentStatus: {
           in: getPaidPaymentStatusValues(),
@@ -822,7 +920,7 @@ export class UserServicesService {
         accountant: true,
       },
       orderBy: { createdAt: 'desc' },
-    })) as any[];
+    });
   }
 
   async assignAccountantToService(userServiceId: number, accountantId: number) {
@@ -831,14 +929,14 @@ export class UserServicesService {
       data: { accountantId },
     });
 
-    const hydrated = (await this.prisma.userService.findUniqueOrThrow({
+    const hydrated = await this.prisma.userService.findUniqueOrThrow({
       where: { id: userServiceId },
       include: {
         service: { include: { category: true } },
         user: true,
         accountant: true,
       },
-    })) as any;
+    });
 
     await this.populateRequestDocuments(hydrated);
     await this.populateLatestPayments(hydrated);
@@ -846,8 +944,12 @@ export class UserServicesService {
     return toUserServiceResource(hydrated);
   }
 
-  async populateLatestPayments<T extends any | any[]>(input: T): Promise<T> {
-    const services = Array.isArray(input) ? input : [input];
+  async populateLatestPayments<
+    T extends UserServiceRecord | UserServiceRecord[],
+  >(input: T): Promise<T> {
+    const services: UserServiceRecord[] = Array.isArray(input)
+      ? input
+      : [input];
 
     if (services.length === 0) {
       return input;
@@ -885,14 +987,16 @@ export class UserServicesService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
 
-    const targetServiceIds = new Set(serviceIds);
-    const latestPaymentsByServiceId = new Map<number, any>();
+    const targetOwnerById = new Map(
+      services.map((service) => [service.id, service.userId]),
+    );
+    const latestPaymentsByServiceId = new Map<number, Payment>();
 
     for (const payment of payments) {
-      const linkedServiceIds = this.resolvePaymentLinkedServiceIds(payment);
+      const linkedServiceIds = resolvePaymentServiceIds(payment);
 
       for (const serviceId of linkedServiceIds) {
-        if (!targetServiceIds.has(serviceId)) {
+        if (targetOwnerById.get(serviceId) !== payment.userId) {
           continue;
         }
 
@@ -903,15 +1007,19 @@ export class UserServicesService {
     }
 
     services.forEach((service) => {
-      (service as any).latestPayment =
+      service.latestPayment =
         latestPaymentsByServiceId.get(Number(service.id)) ?? null;
     });
 
     return input;
   }
 
-  async populateRequestDocuments<T extends any | any[]>(input: T): Promise<T> {
-    const services = Array.isArray(input) ? input : [input];
+  async populateRequestDocuments<
+    T extends UserServiceRecord | UserServiceRecord[],
+  >(input: T): Promise<T> {
+    const services: UserServiceRecord[] = Array.isArray(input)
+      ? input
+      : [input];
 
     if (services.length === 0) {
       return input;
@@ -935,7 +1043,7 @@ export class UserServicesService {
         orderBy: { createdAt: 'asc' },
       });
 
-      const documentsByServiceId = new Map<number, any[]>();
+      const documentsByServiceId = new Map<number, RequestDocumentRecord[]>();
 
       for (const document of documents) {
         const key = Number(document.userServiceId);
@@ -949,7 +1057,7 @@ export class UserServicesService {
       }
 
       services.forEach((service) => {
-        (service as any).requestDocuments =
+        service.requestDocuments =
           documentsByServiceId.get(Number(service.id)) ?? [];
       });
     } catch (error) {
@@ -957,31 +1065,20 @@ export class UserServicesService {
         throw error;
       }
 
-      console.warn(
-        '[UserServicesService] Request-document hydration failed; continuing with empty request_documents.',
-        error,
+      Logger.warn(
+        { event: 'request_document_hydration_failed' },
+        'UserServicesService',
       );
 
       services.forEach((service) => {
-        (service as any).requestDocuments = [];
+        service.requestDocuments = [];
       });
     }
 
     return input;
   }
 
-  private resolvePaymentLinkedServiceIds(payment: any) {
-    const cartItemIds = Array.isArray((payment.notes as any)?.cart_item_ids)
-      ? (payment.notes as any).cart_item_ids
-      : [];
-    const serviceIds = [...cartItemIds, payment.userServiceId].filter(
-      (value): value is number => Number.isInteger(Number(value)),
-    );
-
-    return [...new Set(serviceIds.map((value) => Number(value)))];
-  }
-
-  private sortByLatestOrderFirst(services: any[]) {
+  private sortByLatestOrderFirst(services: UserServiceRecord[]) {
     services.sort((left, right) => {
       const rightDate = this.resolveServiceSortTimestamp(right);
       const leftDate = this.resolveServiceSortTimestamp(left);
@@ -994,15 +1091,15 @@ export class UserServicesService {
     });
   }
 
-  private resolveServiceSortTimestamp(service: any) {
+  private resolveServiceSortTimestamp(service: UserServiceRecord) {
     const primaryDate = service.latestPayment?.createdAt ?? service.createdAt;
     const timestamp = new Date(primaryDate).getTime();
 
     return Number.isFinite(timestamp) ? timestamp : 0;
   }
 
-  private isRecoverableRequestDocumentsQueryError(error: any) {
-    const message = String(error.message || '').toLowerCase();
+  private isRecoverableRequestDocumentsQueryError(error: unknown) {
+    const message = (error instanceof Error ? error.message : '').toLowerCase();
 
     return (
       message.includes('service_request_documents') ||

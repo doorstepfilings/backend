@@ -3,9 +3,9 @@ import { CustomerEnquiriesService } from './application/customer-enquiries.servi
 import { EnquiriesController } from './presentation/http/enquiries.controller';
 
 @Module({
-    imports: [],
-    controllers: [EnquiriesController],
-    providers: [CustomerEnquiriesService],
-    exports: [CustomerEnquiriesService],
+  imports: [],
+  controllers: [EnquiriesController],
+  providers: [CustomerEnquiriesService],
+  exports: [CustomerEnquiriesService],
 })
 export class CustomerModule {}

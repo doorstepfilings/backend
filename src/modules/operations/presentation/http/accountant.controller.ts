@@ -10,25 +10,25 @@ import { UserServicesService } from '../../application/user-services.service';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('accountant')
 export class AccountantController {
-    constructor(private readonly userServicesService: UserServicesService) {}
+  constructor(private readonly userServicesService: UserServicesService) {}
 
-    @Get('service-requests')
-    async getServiceRequests(@CurrentAuthUser() authUser: { userId: number }) {
-        const services = await this.userServicesService.getAccountantServices(
-            authUser.userId,
-        );
-        return successResponse(services);
-    }
+  @Get('service-requests')
+  async getServiceRequests(@CurrentAuthUser() authUser: { userId: number }) {
+    const services = await this.userServicesService.getAccountantServices(
+      authUser.userId,
+    );
+    return successResponse(services);
+  }
 
-    @Patch('service-requests/:id/status')
-    async updateStatus(
-        @Param('id') id: number,
-        @Body() data: { status: string; ca_notes?: string },
-    ) {
-        const result = await this.userServicesService.updateApplicationStatus(
-            id,
-            data,
-        );
-        return successResponse(result);
-    }
+  @Patch('service-requests/:id/status')
+  async updateStatus(
+    @Param('id') id: number,
+    @Body() data: { status: string; ca_notes?: string },
+  ) {
+    const result = await this.userServicesService.updateApplicationStatus(
+      id,
+      data,
+    );
+    return successResponse(result);
+  }
 }

@@ -1,0 +1,6 @@
+{
+  "product": "DoorstepFilings",
+  "kind": "backend",
+  "sharedSource": ".agents/shared",
+  "sibling": "../doorstepfilings-frontend"
+}
