@@ -13,18 +13,12 @@ import { randomUUID } from 'node:crypto';
 export class SelfItrPrivateStorage {
   private readonly root = join(process.cwd(), 'var', 'private', 'self-itr');
   private readonly bucket = process.env.ITR_STORAGE_BUCKET;
-  private readonly remote = process.env.NODE_ENV === 'production';
   private readonly client: S3Client | null;
 
   constructor() {
-    if (this.remote) {
-      const accessKeyId = process.env.ITR_STORAGE_ACCESS_KEY_ID;
-      const secretAccessKey = process.env.ITR_STORAGE_SECRET_ACCESS_KEY;
-      if (!this.bucket || !accessKeyId || !secretAccessKey) {
-        throw new ServiceUnavailableException(
-          'Private ITR storage is not configured.',
-        );
-      }
+    const accessKeyId = process.env.ITR_STORAGE_ACCESS_KEY_ID;
+    const secretAccessKey = process.env.ITR_STORAGE_SECRET_ACCESS_KEY;
+    if (this.bucket && accessKeyId && secretAccessKey) {
       this.client = new S3Client({
         region: process.env.ITR_STORAGE_REGION || 'ap-south-1',
         endpoint: process.env.ITR_STORAGE_ENDPOINT || undefined,
